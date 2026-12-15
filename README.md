@@ -8,20 +8,15 @@ Go 製の実行ファイル 1 つで動きます (画面のファイルも中に
 ## 使い方
 
 ```sh
+go build                         # ./mappinger ができる
+# または
+nix build                        # ./result/bin/mappinger
+
 # zmk-config のディレクトリで
 ~/home/projects/mappinger/mappinger
 
 # またはパスを指定して
 ./mappinger ~/home/projects/zmk-config-roBa
-```
-
-必要なのは Python 3.12 以上だけです。`mappinger` はランチャーで、初回だけ隣に `.venv` を作って本体と keymap-drawer をインストールします。
-
-パッケージとして入れることもできます。
-
-```sh
-pip install -e .   # または pipx install .
-mappinger ~/home/projects/zmk-config-roBa
 ```
 
 | 引数 | 説明 |
@@ -111,29 +106,6 @@ GPL-3.0-or-later (GNU General Public License v3.0 またはそれ以降)。全�
 
 Copyright (C) 2026 bugizbro
 
-## 旧 Python 版
-
-`mappinger.py` は Go 版の元になった 1 ファイル版で、keymap-drawer で図を描きます。
-Go 版と同じことができるようになったので、今後は更新しません。
-
 ## 対象
 
 いまは ZMK の `.keymap` だけを対象にしています。
-
-## 開発
-
-```
-mappinger             # インストール不要で起動するランチャー
-src/mappinger/
-├── cli.py            # 引数の解釈
-├── dts.py            # .keymap の読み書き (文字列 → 文字列。ファイルには触らない)
-├── render.py         # zmk-config の検出、keymap-drawer での描画、編集の書き戻し
-├── server.py         # HTTP サーバー、Tailscale、自動再起動
-└── web/              # 画面 (index.html に app.css と app.js を埋め込んで返す)
-tests/                # pytest
-```
-
-```sh
-.venv/bin/python -m pip install -e '.[dev]'
-.venv/bin/python -m pytest
-```

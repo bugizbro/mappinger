@@ -66,6 +66,7 @@
           packages = [
             pkgs.go
             pkgs.gopls
+            pkgs.git # go build が版の情報を埋め込むのに使う (macOS の /usr/bin/git はこのシェルでは動かない)
             pkgs.nodejs # 画面側のロジックのテスト (node --test) 用
             pkgs.typescript # scripts/check-names.sh 用
           ];

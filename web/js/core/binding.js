@@ -195,7 +195,9 @@ export function slotRoles(name) {
 
 export const tokensOf = text => [...text.matchAll(/\S+/g)].map(m => ({text: m[0], from: m.index, to: m.index + m[0].length}));
 
-export const layerLabel = layer => state.layers[Number(layer)] ?? String(layer);
+// レイヤーの引数 (番号か、#define した名前) → レイヤー番号。分からなければ NaN
+export const layerIndex = layer => /^\d+$/.test(String(layer)) ? Number(layer) : state.defines?.[layer] ?? NaN;
+export const layerLabel = layer => state.layers[layerIndex(layer)] ?? String(layer);
 
 // 図解の木 → キーに書く短い文字 (書けなければ空文字)
 export function shortText(node) {
@@ -209,6 +211,8 @@ export function shortText(node) {
       // 押されるキーを順に並べる (レイヤー切替や「離す」は文字にしない)
       const keys = node.steps.filter(step => step.t === 'step' && step.mode !== 'release' && step.node.t !== 'layer')
         .map(step => shortText(step.node));
+      // 括弧のペアなど、最後にカーソルを戻すだけの矢印は書かない (「()←」ではなく「()」)
+      if (keys.length > 2 && /^[←→↑↓]$/.test(keys.at(-1))) keys.pop();
       const joined = keys.join('');
       return keys.length && [...joined].length <= 6 ? joined : '';
     }

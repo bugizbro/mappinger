@@ -645,11 +645,27 @@ func Apply(text string, req Request, keyCount int) (string, error) {
 	return "", editErr("不明な操作です")
 }
 
-// Ints は `<1 2 3>` のような値から数値を取り出す。
-func Ints(value string) []int {
+var defineRe = regexp.MustCompile(`(?m)^[ \t]*#define[ \t]+([A-Za-z_]\w*)[ \t]+(\d+)[ \t]*$`)
+
+// Defines は `#define NAV 2` のように数値に名前を付けた定義を読む (レイヤー番号に名前を付けるのによく使う)。
+// 式やマクロの展開はしない。
+func Defines(text string) map[string]int {
+	out := map[string]int{}
+	for _, m := range defineRe.FindAllStringSubmatch(Mask(text), -1) {
+		if n, err := strconv.Atoi(m[2]); err == nil {
+			out[m[1]] = n
+		}
+	}
+	return out
+}
+
+// Ints は `<1 2 NAV>` のような値から数値を取り出す。defines にある名前は数値に直す。
+func Ints(value string, defines map[string]int) []int {
 	out := []int{}
 	for _, word := range strings.Fields(strings.NewReplacer("<", " ", ">", " ").Replace(value)) {
 		if n, err := strconv.Atoi(word); err == nil {
+			out = append(out, n)
+		} else if n, ok := defines[word]; ok {
 			out = append(out, n)
 		}
 	}

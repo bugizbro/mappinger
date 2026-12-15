@@ -2,7 +2,7 @@
 
 import {SYMBOLS} from '../core/zmk.js';
 import {state} from '../core/store.js';
-import {act, bindingList, kindOf, layerLabel, legendOf, shortText} from '../core/binding.js';
+import {act, bindingList, kindOf, layerIndex, layerLabel, legendOf, shortText} from '../core/binding.js';
 import {map, svgEl} from './dom.js';
 
 // ---- キーボードの図 ----
@@ -37,7 +37,7 @@ export function drawBoard() {
     const held = new Set();
     legends.forEach(keys => keys.forEach((legend, pos) => {
       const layer = legend.holdLayer ?? (legend.mode === 'mo' ? legend.tapLayer : null);
-      if (layer != null && Number(layer) === index) held.add(pos);
+      if (layer != null && layerIndex(layer) === index) held.add(pos);
     }));
     layout.forEach((k, pos) => {
       const binding = state.bindings[index][pos];

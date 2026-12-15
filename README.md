@@ -54,7 +54,8 @@ mappinger ~/home/projects/zmk-config-roBa
 
 ## 制限
 
-- `.keymap` は文字列として読んでいます。`#define` したマクロや `#include` 先の定義は展開しません
+- `.keymap` は文字列として読んでいます。`#define NAV 2` のような数値の定義はレイヤー名として解釈しますが、
+  式やマクロの展開、`#include` 先の定義の読み込みはしません
 - レイヤーの並べ替えはできません (`&mo 3` などの番号の参照がずれるため)
 
 ## 開発
@@ -70,20 +71,30 @@ web/js/core/ 画面側のロジック。DOM に触らないので Node でテス
   store.js     いま表示しているキーマップの内容
   binding.js   バインディングの解釈 (何がどの順で押されるか)
   complete.js  入力補完の候補
+  fields.js    編集フォームの決まりごと (使える設定、入力欄の種類、値の書き戻し)
 web/js/ui/   表示と操作
+  app.js       入口 (内容を受け取って表示し、変更の知らせを待つ)
+  session.js   画面全体で共有する値 (編集中の対象、表示中のレイヤーなど)
   dom.js       要素の取得と生成、アイコン
   viz.js       動作の図解
   board.js     キーボードの図 (SVG)
-  app.js       図の操作、編集フォーム、候補の一覧、保存、自動更新
+  view.js      図と一覧の表示、図の上での操作
+  layout.js    右パネルの幅、レイヤー一覧の開閉
+  editor.js    編集画面の共通部分 (開く・閉じる、未保存の確認、保存)
+  keyeditor.js キー 1 つの編集、コピーとペースト
+  form.js      レイヤー・コンボ・マクロ・Behavior の編集フォーム
+  popup.js     候補の一覧
+  dialog.js    確認のポップアップ
 test/        画面側のロジックのテスト
 flake.nix    Nix のパッケージと開発用シェル
 ```
 
 ```sh
-nix develop                      # Go、gopls、Node の入ったシェル
+nix develop                      # Go、gopls、Node、TypeScript の入ったシェル
 go test ./...                    # .keymap の読み書きのテスト
 node --test test/*.test.js       # 画面側のロジックのテスト
-nix flake check                  # 上の 2 つをまとめて
+./scripts/check-names.sh         # 画面のスクリプトに未定義の名前が無いか (TypeScript を使うが、型は書いていない)
+nix flake check                  # 上の 3 つをまとめて (CI も同じものを実行する)
 go run . -dev web ~/home/projects/zmk-config-roBa   # web/ を書き換えるとページが読み込み直される
 nix build                        # ./result/bin/mappinger (テストも走る)
 ```
@@ -92,7 +103,11 @@ nix build                        # ./result/bin/mappinger (テストも走る)
 Go 版がそれと 1 文字も違わないことをテストで確かめています。
 
 `web/js/` は ES モジュールです。`core/` は `ui/` を読み込まず、`ui/` から `core/` を使う一方向の依存にしています。
-`ui/app.js` はまだ 1 つの大きなファイルで、編集フォームや候補の一覧などには分けていません。
+`ui/` の中はお互いを呼び合います (フォームを閉じたら図を描き直す、など)。
+
+## ライセンス
+
+MIT License
 
 ## 旧 Python 版
 

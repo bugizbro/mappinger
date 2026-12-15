@@ -42,6 +42,7 @@ type payload struct {
 	Sections map[string][]keymap.NodeInfo `json:"sections"`
 	Combos   []combo                      `json:"combos"`
 	Layout   []key                        `json:"layout"`
+	Defines  map[string]int               `json:"defines"` // #define した数値 (レイヤー名など)
 	Editable bool                         `json:"editable"`
 	Note     string                       `json:"note"`
 	Error    string                       `json:"error"`
@@ -109,7 +110,8 @@ func (s *store) build() (payload, error) {
 	if len(layers) == 0 {
 		return payload{}, fmt.Errorf("keymap にレイヤーがありません")
 	}
-	p := payload{Sections: src.Sections, Bindings: src.Layers, Editable: true, Layers: []string{}, Combos: []combo{}}
+	p := payload{Sections: src.Sections, Bindings: src.Layers, Editable: true, Layers: []string{}, Combos: []combo{},
+		Defines: keymap.Defines(string(raw))}
 	for _, layer := range layers {
 		name := strings.TrimSuffix(layer.Name, "_layer")
 		if display, ok := layer.Prop("display-name"); ok && strings.Trim(display, `"`) != "" {
@@ -128,10 +130,10 @@ func (s *store) build() (payload, error) {
 	for _, node := range src.Sections["combos"] {
 		positions, _ := node.Prop("key-positions")
 		bindings, _ := node.Prop("bindings")
-		c := combo{Name: node.Name, Positions: keymap.Ints(positions), Layers: []string{},
+		c := combo{Name: node.Name, Positions: keymap.Ints(positions, p.Defines), Layers: []string{},
 			Raw: strings.Join(strings.Fields(strings.NewReplacer("<", " ", ">", " ").Replace(bindings)), " ")}
 		if value, ok := node.Prop("layers"); ok {
-			for _, n := range keymap.Ints(value) {
+			for _, n := range keymap.Ints(value, p.Defines) {
 				if n >= 0 && n < len(p.Layers) {
 					c.Layers = append(c.Layers, p.Layers[n])
 				}

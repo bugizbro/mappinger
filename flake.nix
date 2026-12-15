@@ -33,6 +33,7 @@
           };
           vendorHash = null; # 標準ライブラリだけで、外部の Go モジュールは使っていない
           meta = {
+            license = pkgs.lib.licenses.mit;
             description = "Live preview and editor for ZMK keymaps";
             homepage = "https://github.com/bugizbro/mappinger";
             mainProgram = "mappinger";
@@ -51,6 +52,13 @@
           node --test test/*.test.js
           touch $out
         '';
+        # import の漏れや打ち間違い (未定義の名前) が無いこと
+        names = pkgs.runCommand "mappinger-web-names" { nativeBuildInputs = [ pkgs.typescript ]; } ''
+          cp -r ${./web} web
+          cp ${./tsconfig.json} tsconfig.json
+          sh ${./scripts/check-names.sh}
+          touch $out
+        '';
       });
 
       devShells = forAllSystems (pkgs: {
@@ -59,6 +67,7 @@
             pkgs.go
             pkgs.gopls
             pkgs.nodejs # 画面側のロジックのテスト (node --test) 用
+            pkgs.typescript # scripts/check-names.sh 用
           ];
         };
       });

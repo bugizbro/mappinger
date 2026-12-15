@@ -2,7 +2,7 @@
 
 import {BEHAVIORS, ENUMS, LAYER_MODE} from '../core/zmk.js';
 import {state} from '../core/store.js';
-import {act, bindingList, keyNode} from '../core/binding.js';
+import {act, bindingList, keyNode, layerIndex, layerLabel} from '../core/binding.js';
 import {el, icon} from './dom.js';
 
 export function keyChips(positions, output) {
@@ -60,8 +60,7 @@ export function draw(node) {
       return el('span', {className: 'ht'}, ...node.rows.map(([mark, label, item]) =>
         el('span', {className: 'ht-row'}, el('em', {}, ...(mark ? [icon(mark)] : []), label), draw(item))));
     case 'layer': {
-      const index = Number(node.layer);
-      const name = Number.isInteger(index) && state.layers[index] !== undefined ? state.layers[index] : node.layer;
+      const name = layerLabel(node.layer);
       return el('span', {className: 'lay', title: `レイヤー ${node.layer} (${BEHAVIORS[node.mode][1]})`},
         icon('layer'), name, el('small', {textContent: LAYER_MODE[node.mode]}));
     }
@@ -104,9 +103,9 @@ export function baseCap(pos) {
 export function slotValue(type, value) {
   if (!value) return el('span', {className: 'ghost', textContent: '未設定'});
   if (type === 'layer') {
-    const known = state.layers[Number(value)] !== undefined && /^\d+$/.test(value);
-    return el('span', {className: 'lay'}, icon('layer'), known ? state.layers[value] : value,
-      el('small', {textContent: known ? `レイヤー ${value}` : ''}));
+    const known = state.layers[layerIndex(value)] !== undefined;
+    return el('span', {className: 'lay'}, icon('layer'), layerLabel(value),
+      el('small', {textContent: known ? `レイヤー ${layerIndex(value)}` : ''}));
   }
   if (['mkp', 'mmv', 'msc'].includes(type)) return draw(act(`&${type} ${value}`));
   if (type === 'keycode' || type === 'mod' || type === 'any') return draw(keyNode(value));

@@ -126,3 +126,15 @@ func TestEditKeepsOtherKeys(t *testing.T) {
 		t.Error("指定したキー以外が変わった")
 	}
 }
+
+func TestDefines(t *testing.T) {
+	text := "#define DEFAULT 0\n  #define NAV   2\n// #define OLD 9\n#define MASK (1 << 2)\n#define NAME foo\n"
+	got := Defines(text)
+	want := map[string]int{"DEFAULT": 0, "NAV": 2}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Defines = %v, want %v", got, want)
+	}
+	if ints := Ints("<DEFAULT 1 NAV UNKNOWN>", got); !reflect.DeepEqual(ints, []int{0, 1, 2}) {
+		t.Errorf("Ints = %v", ints)
+	}
+}

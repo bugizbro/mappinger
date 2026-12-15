@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {act, kindOf, legendOf, paramsOf, bindingList, tokensOf} from '../web/js/core/binding.js';
+import {act, kindOf, layerIndex, layerLabel, legendOf, paramsOf, bindingList, tokensOf} from '../web/js/core/binding.js';
 import {bindingContext, rank} from '../web/js/core/complete.js';
 import {countUsage, setState} from '../web/js/core/store.js';
 import {KEY_ROWS} from '../web/js/core/zmk.js';
@@ -13,6 +13,7 @@ setState({
   layers: ['default', 'FUNCTION', 'NUM', 'ARROW', 'MOUSE'],
   bindings: [['&kp Q', '&lt_to_layer_0 4 P', '&mt_bspc LEFT_GUI ESCAPE'], [], [], [], []],
   combos: [],
+  defines: {NAV: 3, FN: 1},
   sections: {
     keymap: [], combos: [], conditional_layers: [],
     macros: [
@@ -71,9 +72,16 @@ test('引数が足りないときは穴として残す / 知らない動作は�
 
 test('キーに書く文字', () => {
   assert.deepEqual(legendOf('&lt_to_layer_0 4 P'), {tap: 'P', hold: 'MOUSE', holdLayer: '4'});
-  assert.equal(legendOf('&pair LPAR RPAR').tap, '()←');
+  assert.equal(legendOf('&pair LPAR RPAR').tap, '()');   // 最後にカーソルを戻す ← は書かない
   assert.equal(legendOf('&trans').tap, '▽');
   assert.equal(legendOf('&mo 3').tap, 'ARROW');
+});
+
+test('レイヤーは番号でも #define した名前でも指定できる', () => {
+  assert.deepEqual([layerIndex('3'), layerIndex('NAV'), layerIndex('FN')], [3, 3, 1]);
+  assert.ok(Number.isNaN(layerIndex('UNKNOWN')));
+  assert.deepEqual([layerLabel('NAV'), layerLabel('4'), layerLabel('UNKNOWN')], ['ARROW', 'MOUSE', 'UNKNOWN']);
+  assert.deepEqual(legendOf('&lt NAV SPACE'), {tap: '␣', hold: 'ARROW', holdLayer: 'NAV'});
 });
 
 test('色分けの種類', () => {

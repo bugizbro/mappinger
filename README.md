@@ -7,15 +7,20 @@ Go 製の実行ファイル 1 つで動きます (画面のファイルも中に
 
 ## 使い方
 
+Nix (flakes) で動かします。
+
 ```sh
-go build -o mappinger .          # または: go install github.com/bugizbro/mappinger@latest
+# インストールせずに、zmk-config のディレクトリで
+nix run github:bugizbro/mappinger
 
-# zmk-config のディレクトリで
-mappinger
+# パスを指定して
+nix run github:bugizbro/mappinger -- ~/home/projects/zmk-config-roBa
 
-# またはパスを指定して
-mappinger ~/home/projects/zmk-config-roBa
+# プロファイルに入れて mappinger コマンドとして使う
+nix profile install github:bugizbro/mappinger
 ```
+
+Nix を使わない場合は `go install github.com/bugizbro/mappinger@latest` でも入ります。
 
 | 引数 | 説明 |
 | --- | --- |
@@ -58,11 +63,14 @@ state.go     .keymap の監視と、画面に渡すデータの組み立て
 server.go    HTTP (/state, /events, /edit)、Tailscale での待ち受け
 internal/keymap/   .keymap の読み取りと書き換え
 web/         画面 (index.html, style.css, js/)
+flake.nix    Nix のパッケージと開発用シェル
 ```
 
 ```sh
+nix develop                      # Go と gopls の入ったシェル
 go test ./...                    # .keymap の読み書きのテスト
 go run . -dev web ~/home/projects/zmk-config-roBa   # web/ を書き換えるとページが読み込み直される
+nix build                        # ./result/bin/mappinger (テストも走る)
 ```
 
 `internal/keymap/testdata/golden.json` は、元になった Python 版に同じ入力を与えた結果です。

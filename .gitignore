@@ -1,6 +1,7 @@
 # ビルドしたもの
 /mappinger
 /dist/
+/result
 
 # 旧 Python 版の実行環境
 .venv/

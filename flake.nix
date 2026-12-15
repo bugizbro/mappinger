@@ -1,0 +1,53 @@
+{
+  description = "Live preview and editor for ZMK keymaps";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+
+  outputs =
+    { self, nixpkgs }:
+    let
+      systems = [
+        "aarch64-darwin"
+        "x86_64-darwin"
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
+    {
+      packages = forAllSystems (pkgs: rec {
+        mappinger = pkgs.buildGoModule {
+          pname = "mappinger";
+          version = self.shortRev or self.dirtyShortRev or "dev";
+          # ビルドに要るファイルだけを渡す (README などを変えても作り直さない)
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./go.mod
+              ./main.go
+              ./state.go
+              ./server.go
+              ./internal
+              ./web
+            ];
+          };
+          vendorHash = null; # 標準ライブラリだけで、外部の Go モジュールは使っていない
+          meta = {
+            description = "Live preview and editor for ZMK keymaps";
+            homepage = "https://github.com/bugizbro/mappinger";
+            mainProgram = "mappinger";
+          };
+        };
+        default = mappinger;
+      });
+
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShell {
+          packages = [
+            pkgs.go
+            pkgs.gopls
+          ];
+        };
+      });
+    };
+}

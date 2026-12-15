@@ -14,7 +14,7 @@ import {keyChips} from './viz.js';
 export function startEditor(title) {
   clear();
   acClose();
-  app.edit.message = el('div', {className: 'alert'});
+  app.edit.message = el('div', {className: 'alert', hidden: true});
   editor.replaceChildren(el('div', {className: 'title'}, title, el('span', {className: 'tools'},
     el('button', {type: 'button', className: 'icon', title: '閉じる (Esc)', onclick: () => go(closeEditor)}, icon('close')))));
   editor.hidden = false;
@@ -89,7 +89,6 @@ export function closeEditor() {
 // 編集中の対象を図の上に示す
 export function paint() {
   markDirty();
-  if (app.edit) map.classList.remove('dim');
   $('combo-open').classList.toggle('on', !!app.edit?.picking);
   for (const node of map.querySelectorAll('.sel')) node.classList.remove('sel');
   map.classList.toggle('picking', !!app.edit?.picking);
@@ -170,11 +169,11 @@ function show(message, text, className) {
   timers.delete(message);
   message.textContent = text;
   message.className = className;
-  message.style.display = 'block';
+  message.hidden = false;
 }
 
 export function notice(text) {
   const message = app.edit.message;
   show(message, '✓ ' + text, 'alert ok');
-  timers.set(message, setTimeout(() => { message.style.display = 'none'; }, 2500));
+  timers.set(message, setTimeout(() => { message.hidden = true; }, 2500));
 }

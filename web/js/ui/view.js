@@ -3,7 +3,7 @@
 import {defAct, kindOf} from '../core/binding.js';
 import {countUsage, state} from '../core/store.js';
 import {KINDS, TITLES} from '../core/zmk.js';
-import {drawBoard} from './board.js';
+import {drawBoard, LEGEND_MAX} from './board.js';
 import {$, browser, el, info, layerGroups, layerOf, list, map, numberIn} from './dom.js';
 import {closeEditor, go, paint, positions, setPositions} from './editor.js';
 import {openNode} from './form.js';
@@ -15,9 +15,8 @@ export const comboRows = () => app.activeTab === 'combos' ? list.children : [];
 
 // ---- ホバー: 詳細表示とハイライト ----
 
-export function highlight(indexes, dim) {
+export function highlight(indexes) {
   clear();
-  map.classList.toggle('dim', !!dim && indexes.length > 0 && !app.edit);
   if (indexes.length) list.classList.toggle('filtered', app.activeTab === 'combos');
   const layer = layerGroups()[app.activeLayer];
   for (const i of indexes) {
@@ -30,7 +29,6 @@ export function highlight(indexes, dim) {
 }
 
 export function clear() {
-  map.classList.remove('dim');
   list.classList.remove('filtered');
   for (const node of document.querySelectorAll('.hl')) node.classList.remove('hl');
 }
@@ -59,7 +57,7 @@ map.addEventListener('mouseover', e => {
     showInfo(el('span', {className: 'chip', textContent: 'コンボ'}), comboInfo(i),
              el('code', {textContent: state.combos[i].raw}));
     hot(null);
-    if (!app.edit) highlight([i], true);
+    if (!app.edit) highlight([i]);
   } else if (key) {
     const pos = numberIn(key, 'keypos');
     const layer = layerOf(key);
@@ -72,7 +70,7 @@ map.addEventListener('mouseover', e => {
              ...(binding ? [viz(binding), el('code', {textContent: binding}),
                             el('span', {className: 'chip', textContent: KINDS[kindOf(binding)]})] : []),
              ...related.flatMap(i => [el('span', {className: 'chip', textContent: 'コンボ'}), comboInfo(i)]));
-    if (!app.edit) highlight(related, false);
+    if (!app.edit) clear();   // キーの上では、そのキーだけを囲む (相手のキーやコンボは光らせない)
   } else {
     hot(null);
     showInfo();
@@ -130,14 +128,14 @@ $('pick-done').onclick = () => { app.edit.picking = false; paint(); };
 export function showLayer(index) {
   const groups = layerGroups();
   app.activeLayer = Math.max(0, Math.min(index, groups.length - 1));
-  groups.forEach((group, i) => { group.style.display = i === app.activeLayer ? '' : 'none'; });
+  groups.forEach((group, i) => { group.classList.toggle('off', i !== app.activeLayer); });
   const group = groups[app.activeLayer];
   const svg = map.querySelector('svg');
   if (group && svg) {
     // キーからはみ出す長い文字 (GESTURE_A など) は幅に収まるよう詰める
     for (const text of group.querySelectorAll('g.key text')) {
-      if (text.children.length > 1 || text.getComputedTextLength() <= 48) continue;
-      text.setAttribute('textLength', 48);
+      if (text.children.length > 1 || text.getComputedTextLength() <= LEGEND_MAX) continue;
+      text.setAttribute('textLength', LEGEND_MAX);
       text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
     }
     // 表示中のレイヤーだけが収まるように切り出す
@@ -213,7 +211,7 @@ export function renderList() {
       const all = c.layers.length === state.layers.length;
       const meta = [c.name, all ? '全レイヤー' : c.layers.join(', ')];
       return el('li', {
-        onmouseenter: () => app.edit || highlight([i], true),
+        onmouseenter: () => app.edit || highlight([i]),
         onmouseleave: () => app.edit || clear(),
         onclick: () => state.editable && openNode('combos', i),
       }, keyChips(c.positions, comboOut(c)), el('div', {className: 'meta', textContent: meta.filter(Boolean).join(' · ')}));

@@ -9,7 +9,14 @@ import {map, svgEl} from './dom.js';
 // 物理レイアウト (state.layout) と各レイヤーのバインディングから、SVG の図を組み立てる。
 // レイヤーごとに g.layer-N を作り、表示するレイヤーだけを見せる (showLayer)。
 
-export const UNIT = 56;   // キー 1 個分の幅 (px)
+// 図の寸法。SVG の座標での値で、図そのものは表示する幅に合わせて伸び縮みする
+// (色・線・文字の大きさは style.css の「キーボード図」にある)
+export const UNIT = 56;               // キー 1 個分の幅
+const KEY_GAP = 4;                    // キーどうしのすき間
+const KEY_RADIUS = 6;                 // キーの角丸
+const HOLD_INSET = 9;                 // 長押しの文字を、キーの下端からどれだけ上に置くか
+export const LEGEND_MAX = UNIT - 8;   // キーの文字の幅の上限 (これより長い文字は詰める)
+const COMBO = {w: 32, h: 26, radius: 6, textMax: 26};   // コンボの札と、その文字の幅の上限
 
 // レイアウト上のキーの中心 (回転を反映した位置)
 export function keyCenter(k) {
@@ -43,15 +50,15 @@ export function drawBoard() {
       const binding = state.bindings[index][pos];
       if (binding === undefined) return;
       const legend = legends[index][pos];
-      const [w, h] = [k.w * UNIT - 4, k.h * UNIT - 4];
+      const [w, h] = [k.w * UNIT - KEY_GAP, k.h * UNIT - KEY_GAP];
       const turn = k.r ? `rotate(${k.r} ${(k.rx ?? k.x + k.w / 2) * UNIT} ${(k.ry ?? k.y + k.h / 2) * UNIT}) ` : '';
       const key = svgEl('g', {
         class: `key keypos-${pos} b-${kindOf(binding)}`,
         transform: `${turn}translate(${(k.x + k.w / 2) * UNIT} ${(k.y + k.h / 2) * UNIT})`,
-      }, svgEl('rect', {class: held.has(pos) ? 'key held' : 'key', x: -w / 2, y: -h / 2, width: w, height: h, rx: 6}));
+      }, svgEl('rect', {class: held.has(pos) ? 'key held' : 'key', x: -w / 2, y: -h / 2, width: w, height: h, rx: KEY_RADIUS}));
       if (legend.tap) key.append(legendText(legend.tap, 'key tap' + (legend.faint ? ' trans' : ''), legend.tapLayer));
       if (legend.hold) key.append(Object.assign(legendText(legend.hold, 'key hold', legend.holdLayer)));
-      key.querySelector('text.hold')?.setAttribute('y', h / 2 - 9);
+      key.querySelector('text.hold')?.setAttribute('y', h / 2 - HOLD_INSET);
       group.append(key);
     });
     // コンボ: 同時に押すキーの真ん中に、出力を書いた札を置く
@@ -71,10 +78,10 @@ export function drawBoard() {
       } catch {}
       const text = svgEl('text', {class: 'combo' + (SYMBOLS.test(label) ? ' sym' : ''), x: cx, y: cy}, label);
       if ([...label].length > 3) {
-        text.setAttribute('textLength', 26);
+        text.setAttribute('textLength', COMBO.textMax);
         text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
       }
-      box.append(svgEl('rect', {class: 'combo', x: cx - 16, y: cy - 13, width: 32, height: 26, rx: 6}), text);
+      box.append(svgEl('rect', {class: 'combo', x: cx - COMBO.w / 2, y: cy - COMBO.h / 2, width: COMBO.w, height: COMBO.h, rx: COMBO.radius}), text);
       group.append(box);
     });
     svg.append(group);

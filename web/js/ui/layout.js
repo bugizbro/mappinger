@@ -10,17 +10,20 @@ export let sideRatio = +localStorage.getItem('side') || 0.3;   // 右パネル�
 
 export let railOpen = localStorage.getItem('rail') === 'open';
 
+// 幅そのものは style.css が決める。ここでは割合 (--side) と、レイヤー一覧の開閉 (.rail-open) だけを伝える
+const cssPx = name => parseFloat(getComputedStyle(mainEl).getPropertyValue(name));
+
+// 左右のパネルに分けられる幅 (境目を除く)
 export const mainWidth = () => {
   const pad = parseFloat(getComputedStyle(mainEl).paddingRight);
-  return mainEl.getBoundingClientRect().width - pad * 2 - 16;
+  return mainEl.getBoundingClientRect().width - pad * 2 - cssPx('--split-w');
 };
 
+// レイヤー一覧を開いているあいだ、右パネルを詰めている幅 (全体に対する割合)
+const railShare = () => railOpen ? (cssPx('--rail-w') + cssPx('--rail-gap')) / mainWidth() : 0;
+
 export function layoutSide() {
-  let side = Math.max(0.18, Math.min(0.7, sideRatio));
-  // レイヤー一覧を開いているあいだは、そのぶん右パネルを詰めてキー配置の幅を保つ
-  // (ただし右パネルが狭くなりすぎないよう、340px は残す)
-  if (railOpen && mainWidth() > 0) side = Math.max(Math.min(side, 340 / mainWidth()), side - 190 / mainWidth());
-  mainEl.style.gridTemplateColumns = `minmax(0, ${1 - side}fr) 16px minmax(0, ${side}fr)`;
+  mainEl.style.setProperty('--side', Math.max(0.18, Math.min(0.7, sideRatio)));
 }
 
 export function setRail(open) {
@@ -28,7 +31,7 @@ export function setRail(open) {
   localStorage.setItem('rail', open ? 'open' : 'closed');
   $('rail').hidden = !open;
   $('rail-toggle').classList.toggle('on', open);
-  layoutSide();
+  mainEl.classList.toggle('rail-open', open);
 }
 
 $('rail-toggle').append(icon('menu'));
@@ -37,7 +40,7 @@ $('rail-toggle').onclick = () => setRail(!railOpen);
 
 setRail(railOpen);
 
-addEventListener('resize', layoutSide);
+layoutSide();
 
 split.onpointerdown = e => {
   split.setPointerCapture(e.pointerId);
@@ -49,8 +52,8 @@ split.onpointermove = e => {
   if (!split.classList.contains('drag')) return;
   const box = mainEl.getBoundingClientRect(), pad = parseFloat(getComputedStyle(mainEl).paddingRight);
   // レイヤー一覧のぶん詰めて表示しているので、保存する割合には足し戻す
-  const shown = (box.right - pad - e.clientX - 8) / mainWidth();
-  sideRatio = Math.max(0.18, Math.min(0.7, shown + (railOpen ? 190 / mainWidth() : 0)));
+  const shown = (box.right - pad - e.clientX - cssPx('--split-w') / 2) / mainWidth();
+  sideRatio = Math.max(0.18, Math.min(0.7, shown + railShare()));
   localStorage.setItem('side', sideRatio);
   layoutSide();
 };

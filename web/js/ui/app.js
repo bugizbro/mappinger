@@ -20,7 +20,7 @@ export async function refresh() {
       app.version = next.version;
       if (next.layers?.length) { setState(next); render(); }
       const problem = next.error ? '読み取りエラー (直前の内容を表示中): ' + next.error : next.note;
-      errorEl.style.display = problem ? 'block' : 'none';
+      errorEl.hidden = !problem;
       errorEl.textContent = problem || '';
       statusEl.textContent = watching = 'ファイルを監視中 · 更新 ' + new Date().toLocaleTimeString();
       statusEl.classList.add('flash');

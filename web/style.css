@@ -367,6 +367,7 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #editor .hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
 #editor .buttons { display: flex; gap: 6px; margin-top: 16px; }
 #editor .buttons button { padding: 7px 16px; font-size: 13px; }
+#editor .buttons button:disabled { opacity: .35; cursor: default; background: var(--card); color: var(--ink); }
 #editor .buttons .primary { padding: 7px 28px; }
 #editor .buttons .primary.dirty::after { content: "  ●"; font-size: 9px; vertical-align: middle; }
 

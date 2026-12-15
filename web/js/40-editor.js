@@ -9,6 +9,7 @@ function snapshot() {
 const isDirty = () => !!edit && edit.clean !== undefined && snapshot() !== edit.clean;
 function markDirty() {
   edit?.saveButton?.classList.toggle('dirty', isDirty());
+  if (edit?.revert) edit.revert.disabled = !isDirty();   // 変更があるときだけ押せる
 }
 
 // 編集画面を閉じたり入れ替えたりする前に呼ぶ。続けてよければ true
@@ -154,7 +155,9 @@ function openKey(layer, pos) {
       el('summary', {textContent: 'バインディングを文字で直接入力'}),
       el('div', {className: 'acc-body'}, edit.input,
         el('div', {className: 'hint', textContent: 'tab や vol のようにキー名を打つと候補が出ます。Enter で保存。'}))));
-  finishEditor(el('button', {textContent: '透過にする', title: '下のレイヤーのキーをそのまま使う (&trans)',
-                             style: 'margin-left:auto', onclick: set('&trans')}));
+  // 元に戻す: まだ保存していない変更を捨てて、保存されている内容に戻す
+  edit.revert = el('button', {textContent: '元に戻す', title: '保存していない変更を取り消す', disabled: true,
+                              style: 'margin-left:auto', onclick: () => { set(state.bindings[layer][pos])(); edit.slots.firstChild.focus(); }});
+  finishEditor(edit.revert);
   edit.slots.firstChild.focus();   // 入力欄ではなく「動作」の枠にフォーカスを置く
 }

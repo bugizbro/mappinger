@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bugizmyao/mappinger/internal/keymap"
+	"github.com/bugizbro/mappinger/internal/keymap"
 )
 
 // key は物理レイアウトのキー 1 つ (単位はキー 1 個分の幅)。

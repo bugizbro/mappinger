@@ -1,3 +1,3 @@
-module github.com/bugizmyao/mappinger
+module github.com/bugizbro/mappinger
 
 go 1.23

@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bugizmyao/mappinger/internal/keymap"
+	"github.com/bugizbro/mappinger/internal/keymap"
 )
 
 type app struct {

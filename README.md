@@ -8,7 +8,7 @@ Go 製の実行ファイル 1 つで動きます (画面のファイルも中に
 ## 使い方
 
 ```sh
-go build -o mappinger .          # または: go install github.com/bugizmyao/mappinger@latest
+go build -o mappinger .          # または: go install github.com/bugizbro/mappinger@latest
 
 # zmk-config のディレクトリで
 mappinger

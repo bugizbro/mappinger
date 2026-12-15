@@ -223,7 +223,7 @@ export function renderList() {
     rows = (state.sections?.keymap || []).map((node, i) => {
       const props = Object.fromEntries(node.props);
       const used = (state.bindings?.[i] || []).filter(binding => binding !== '&trans' && binding !== '&none').length;
-      return el('li', {className: i === app.activeLayer ? 'layer-row cur' : 'layer-row', onclick: () => { showLayer(i); openNode('keymap', i); }},
+      return el('li', {className: i === app.activeLayer ? 'layer-row cur' : 'layer-row', onclick: () => { showLayer(i); if (state.editable) openNode('keymap', i); }},
         el('span', {className: 'out'}, el('i', {textContent: i}), state.layers[i] || node.name),
         ...(node.note ? [el('div', {className: 'note-text', textContent: node.note})] : []),
         ...(props['sensor-bindings'] ? [el('div', {className: 'keys'}, el('span', {className: 'meta', textContent: 'エンコーダー'}), viz(props['sensor-bindings']))] : []),
@@ -235,7 +235,7 @@ export function renderList() {
       const kind = (props.compatible || '').replace(/"|zmk,(behavior-)?/g, '');
       const detail = (props.bindings || Object.entries(props).map(([k, v]) => `${k} = ${v}`).join('; ')).replace(/\s+/g, ' ');
       const shown = ['macros', 'behaviors'].includes(app.activeTab) ? vizOf(() => defAct(app.activeTab, props) || {t: 'ghost', text: ''}) : '';
-      return el('li', {onclick: () => openNode(app.activeTab, i)},
+      return el('li', {onclick: () => state.editable && openNode(app.activeTab, i)},
         el('span', {className: 'out', textContent: node.label ? '&' + node.label : node.name}),
         ...(node.note ? [el('div', {className: 'note-text', textContent: node.note})] : []), shown,
         el('div', {className: 'meta', textContent: shown ? kind : [kind, detail].filter(Boolean).join(' · ')}));

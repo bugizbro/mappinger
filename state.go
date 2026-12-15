@@ -1,8 +1,11 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"sort"
@@ -62,11 +65,13 @@ func newStore(files paths) *store {
 		data: payload{Layers: []string{}, Bindings: [][]string{}, Combos: []combo{}, Layout: []key{}}}
 }
 
+// stampOf は、ファイルの中身が変わったら変わる値。更新時刻とサイズでは、どちらも同じまま中身だけ
+// 変わったとき (cp -p や、時刻の刻みが粗いファイルシステムでの続けざまの書き込み) に気づけない。
 func stampOf(files ...string) string {
 	var b strings.Builder
 	for _, file := range files {
-		if info, err := os.Stat(file); err == nil {
-			fmt.Fprintf(&b, "%d:%d;", info.ModTime().UnixNano(), info.Size())
+		if raw, err := os.ReadFile(file); err == nil {
+			fmt.Fprintf(&b, "%x;", sha256.Sum256(raw))
 		} else {
 			b.WriteString("-;")
 		}
@@ -119,13 +124,14 @@ func (s *store) build() (payload, error) {
 		}
 		p.Layers = append(p.Layers, name)
 	}
-	count := len(src.Layers[0])
+	first := len(src.Layers[0])
+	count := first // いちばんキーの多いレイヤーの数
 	for i, keys := range src.Layers {
-		if len(keys) != count {
+		if len(keys) != first && p.Editable { // 最初に食い違ったレイヤーを知らせる
 			p.Editable = false
-			p.Note = fmt.Sprintf("レイヤーごとのキーの数が違うため、編集は無効です (%s: %d 個、%s: %d 個)", p.Layers[0], count, p.Layers[i], len(keys))
-			count = max(count, len(keys))
+			p.Note = fmt.Sprintf("レイヤーごとのキーの数が違うため、編集は無効です (%s: %d 個、%s: %d 個)", p.Layers[0], first, p.Layers[i], len(keys))
 		}
+		count = max(count, len(keys))
 	}
 	for _, node := range src.Sections["combos"] {
 		positions, _ := node.Prop("key-positions")
@@ -143,7 +149,7 @@ func (s *store) build() (payload, error) {
 		}
 		p.Combos = append(p.Combos, c)
 	}
-	layout, note := readLayout(s.files.layout, count)
+	layout, note := readLayout(s.files.layout, count, s.files.layoutGiven)
 	p.Layout = layout
 	if note != "" && p.Note == "" {
 		p.Note = note
@@ -152,10 +158,16 @@ func (s *store) build() (payload, error) {
 }
 
 // readLayout は物理レイアウト (QMK の info.json と同じ形) を読む。読めないときやキーの数が合わないときは、
-// 格子状に並べたレイアウトで代用する。
-func readLayout(file string, count int) ([]key, string) {
+// 格子状に並べたレイアウトで代用する。ファイルが無いだけなら何も知らせないが、-layout で指定された
+// ファイル (given) が無いときや、あるのに読めないときは知らせる。
+func readLayout(file string, count int, given bool) ([]key, string) {
 	note := ""
-	if raw, err := os.ReadFile(file); err == nil {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		if given || !errors.Is(err, fs.ErrNotExist) {
+			note = fmt.Sprintf("レイアウト (%s) を読めないため、格子状に表示しています: %v", file, err)
+		}
+	} else {
 		var doc struct {
 			Layouts map[string]struct {
 				Layout []key `json:"layout"`

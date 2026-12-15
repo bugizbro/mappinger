@@ -7,9 +7,12 @@ import {render} from './view.js';
 import './layout.js';
 import './popup.js';
 
+let watching = '';   // つながっているときのステータスの文言 (切れたあと、つなぎ直したら戻す)
+
 export async function refresh() {
   try {
     const next = await (await fetch('/state')).json();
+    if (statusEl.classList.contains('down') && watching) statusEl.textContent = watching;
     statusEl.classList.remove('down');
     if (app.boot && next.boot !== app.boot) return location.reload();   // サーバーが新しくなった
     app.boot = next.boot;
@@ -19,7 +22,7 @@ export async function refresh() {
       const problem = next.error ? '読み取りエラー (直前の内容を表示中): ' + next.error : next.note;
       errorEl.style.display = problem ? 'block' : 'none';
       errorEl.textContent = problem || '';
-      statusEl.textContent = 'ファイルを監視中 · 更新 ' + new Date().toLocaleTimeString();
+      statusEl.textContent = watching = 'ファイルを監視中 · 更新 ' + new Date().toLocaleTimeString();
       statusEl.classList.add('flash');
       setTimeout(() => statusEl.classList.remove('flash'), 900);
     }
@@ -37,6 +40,8 @@ export function listen() {
     if (data.reload) location.reload();
     else if (data.boot !== app.boot || data.version !== app.version) refresh();
   };
+  // つなぎ直したら、内容が変わっていなくてもステータスを戻す (切れている間の変更もここで拾う)
+  source.onopen = () => { if (statusEl.classList.contains('down')) refresh(); };
   source.onerror = () => {   // 切れても EventSource が自動でつなぎ直す
     statusEl.classList.add('down');
     statusEl.textContent = 'サーバーに接続できません';

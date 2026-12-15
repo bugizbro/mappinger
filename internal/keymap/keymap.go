@@ -33,6 +33,7 @@ var errNotFound = &EditError{"編集対象が見つかりません"}
 type node struct {
 	label, name               string
 	start, open, bodyEnd, end int
+	nameEnd                   int // 名前の終わり (開き括弧との間にコメントがあることがある)
 }
 
 type prop struct {
@@ -43,7 +44,8 @@ type prop struct {
 
 var (
 	maskRe = regexp.MustCompile(`(?s)//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"`)
-	headRe = regexp.MustCompile(`(?:([\w-]+)\s*:\s*)?([\w-]+)\s*$`)
+	// 名前にはユニットアドレス (combo@1) が付くことがある
+	headRe = regexp.MustCompile(`(?:([\w-]+)\s*:\s*)?([\w,.+-]+(?:@[\w,.+-]+)?)\s*$`)
 	tailRe = regexp.MustCompile(`^\s*;`)
 	propRe = regexp.MustCompile(`([#\w,-]+)\s*(?:=\s*([^;]*?))?\s*;`)
 )
@@ -70,6 +72,22 @@ func Mask(text string) string {
 	})
 }
 
+var defineLineRe = regexp.MustCompile(`(?m)^[ \t]*#[ \t]*define[ \t](?:\\\r?\n|[^\n])*`)
+
+// structure は Mask に加えて #define (行末の \ で続く行も含む) も空白にする。
+// マクロ定義の中に書かれた `combos {` などを、本物のノードとして読まないため。
+func structure(text string) string {
+	return defineLineRe.ReplaceAllStringFunc(Mask(text), blank)
+}
+
+// newline はファイルで使われている改行 (CRLF か LF)。
+func newline(text string) string {
+	if i := strings.IndexByte(text, '\n'); i > 0 && text[i-1] == '\r' {
+		return "\r\n"
+	}
+	return "\n"
+}
+
 func isWord(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
@@ -91,9 +109,16 @@ func matchBrace(masked string, open int) (int, error) {
 }
 
 // findHead は `name {` を探し、名前の位置と開き括弧の位置を返す (無ければ -1)。
+// セクションはルートノードの直下にあるものだけを見る (レイヤーなどに同じ名前があっても取らない)。
 func findHead(masked, name string) (start, open int) {
 	re := regexp.MustCompile(regexp.QuoteMeta(name) + `\s*\{`)
+	depth, from := 0, 0
 	for _, m := range re.FindAllStringIndex(masked, -1) {
+		depth += strings.Count(masked[from:m[0]], "{") - strings.Count(masked[from:m[0]], "}")
+		from = m[0]
+		if depth != 1 {
+			continue
+		}
 		if m[0] > 0 && (isWord(masked[m[0]-1]) || masked[m[0]-1] == '-') {
 			continue
 		}
@@ -130,7 +155,7 @@ func children(masked string, start, end int) ([]node, error) {
 		if head == nil {
 			return nil, editErr("ノード名を読み取れません")
 		}
-		n := node{name: masked[i+head[4] : i+head[5]], start: i + head[0], open: open, bodyEnd: closing}
+		n := node{name: masked[i+head[4] : i+head[5]], start: i + head[0], open: open, bodyEnd: closing, nameEnd: i + head[5]}
 		if head[2] >= 0 {
 			n.label = masked[i+head[2] : i+head[3]]
 		}
@@ -176,11 +201,11 @@ func shown(value string) string {
 	return strings.Join(lines, "\n")
 }
 
-func statement(indent, name, value string) string {
+func statement(indent, name, value, nl string) string {
 	if value == "" {
 		return name + ";"
 	}
-	return name + " = " + strings.Join(strings.Split(value, "\n"), "\n"+indent+"    ") + ";"
+	return name + " = " + strings.Join(strings.Split(value, "\n"), nl+indent+"    ") + ";"
 }
 
 func lineStart(text string, index int) int { return strings.LastIndex(text[:index], "\n") + 1 }
@@ -201,7 +226,11 @@ func bindingSpans(masked string, start, end int) []span {
 		if n+1 < len(amps) {
 			next = amps[n+1]
 		}
-		spans[n] = span{a, a + len(strings.TrimRight(masked[a:next], spaces)), next}
+		own := masked[a:next]
+		if gt := strings.IndexByte(own, '>'); gt >= 0 { // `<...>, <...>` の境目は含めない
+			own = own[:gt]
+		}
+		spans[n] = span{a, a + len(strings.TrimRight(own, spaces)), next}
 	}
 	return spans
 }
@@ -278,7 +307,7 @@ func nodeNote(text string, n node) string {
 
 // ReadSource は編集フォームに出す「いまの値」を .keymap から読む。
 func ReadSource(text string) (*Source, error) {
-	masked := Mask(text)
+	masked := structure(text)
 	src := &Source{Sections: map[string][]NodeInfo{}, Layers: [][]string{}}
 	for _, section := range Sections {
 		nodes, err := sectionNodes(masked, section)
@@ -325,7 +354,8 @@ var (
 	propNameRe = regexp.MustCompile(`^#?[A-Za-z][\w,-]*$`)
 	nameRe     = regexp.MustCompile(`^[A-Za-z_][\w-]*$`)
 	labelRe    = regexp.MustCompile(`^[A-Za-z_]\w*$`)
-	restLineRe = regexp.MustCompile(`^[ \t]*\n`)
+	// 行の残り (空白と行末の // コメントだけ) と改行
+	restLineRe = regexp.MustCompile(`^[ \t]*(?://[^\n]*)?\r?\n`)
 )
 
 func cleanBinding(value string) (string, error) {
@@ -351,7 +381,13 @@ func cleanProps(props [][]string) ([][2]string, error) {
 				return nil, editErr("プロパティ %s が重複しています", name)
 			}
 		}
-		plain := Mask(value)
+		// 末尾に ; を付けてマスクし、; がコメントに飲まれないことを確かめる
+		plain := Mask(value + ";")
+		swallowed := !strings.HasSuffix(plain, ";")
+		plain = plain[:len(plain)-1]
+		if swallowed || strings.Contains(plain, "/*") {
+			return nil, editErr("%s の値の末尾にコメントは書けません", name)
+		}
 		balanced := strings.Count(plain, "<") == strings.Count(plain, ">") && strings.Count(plain, "(") == strings.Count(plain, ")")
 		if strings.ContainsAny(plain, ";{}") || strings.Count(plain, `"`)%2 != 0 || !balanced {
 			return nil, editErr("%s の値の書式が不正です (; や括弧の閉じ忘れなど)", name)
@@ -385,7 +421,7 @@ func applySpans(text string, edits []edit) string {
 }
 
 func editKey(text string, layer, pos int, binding string) (string, error) {
-	masked := Mask(text)
+	masked := structure(text)
 	nodes, err := sectionNodes(masked, "keymap")
 	if err != nil {
 		return "", err
@@ -412,7 +448,7 @@ func editKey(text string, layer, pos int, binding string) (string, error) {
 
 // ensureSection は combos / macros などのセクションが無ければ keymap の直前に作る。
 func ensureSection(text, section string) (string, error) {
-	masked := Mask(text)
+	masked, nl := structure(text), newline(text)
 	if _, open := findHead(masked, section); open >= 0 {
 		return text, nil
 	}
@@ -424,13 +460,14 @@ func ensureSection(text, section string) (string, error) {
 	indent := text[at:start]
 	compatible := ""
 	if c := sectionCompatible[section]; c != "" {
-		compatible = indent + "    " + c + "\n"
+		compatible = indent + "    " + c + nl
 	}
-	return text[:at] + indent + section + " {\n" + compatible + indent + "};\n\n" + text[at:], nil
+	return text[:at] + indent + section + " {" + nl + compatible + indent + "};" + nl + nl + text[at:], nil
 }
 
 func checkNames(masked string, siblings []node, own *node, label, name string) error {
-	if !nameRe.MatchString(name) {
+	// いまの名前のままなら通す (combo@1 のように、ここでは新しく付けられない名前もある)
+	if !(own != nil && name == own.name) && !nameRe.MatchString(name) {
 		return editErr("名前は半角英数字と _ で入力してください")
 	}
 	if label != "" && !labelRe.MatchString(label) {
@@ -481,7 +518,8 @@ func nodeSave(text, section string, index int, label, name string, rawProps [][]
 		if text, err = ensureSection(text, section); err != nil {
 			return "", err
 		}
-		masked := Mask(text)
+		masked, nl := structure(text), newline(text)
+		headStart, _ := findHead(masked, section)
 		start, end, _, err := nodeBody(masked, section)
 		if err != nil {
 			return "", err
@@ -490,22 +528,32 @@ func nodeSave(text, section string, index int, label, name string, rawProps [][]
 		if err != nil {
 			return "", err
 		}
-		if err := checkNames(masked, siblings, nil, label, name); err != nil {
+		if err := checkNames(Mask(text), siblings, nil, label, name); err != nil {
 			return "", err
 		}
 		if section == "keymap" {
 			props = append(props, [2]string{"bindings", transBlock(keyCount)})
 		}
 		at := lineStart(text, end)
-		inner := text[at:end] + "    "
+		outer := text[at:end]
+		ownLine := strings.TrimSpace(outer) == ""
+		if !ownLine { // 閉じ括弧が単独の行に無い (`macros {};` など): セクションの見出しの字下げを使う
+			headLine := text[lineStart(text, headStart):headStart]
+			outer = headLine[:len(headLine)-len(strings.TrimLeft(headLine, " \t"))]
+		}
+		inner := outer + "    "
 		var lines strings.Builder
 		for _, p := range props {
-			lines.WriteString(inner + "    " + statement(inner+"    ", p[0], p[1]) + "\n")
+			lines.WriteString(inner + "    " + statement(inner+"    ", p[0], p[1], nl) + nl)
 		}
-		return text[:at] + "\n" + inner + head + " {\n" + lines.String() + inner + "};\n" + text[at:], nil
+		block := inner + head + " {" + nl + lines.String() + inner + "};" + nl
+		if !ownLine {
+			return strings.TrimRight(text[:end], " \t") + nl + block + outer + text[end:], nil
+		}
+		return text[:at] + nl + block + text[at:], nil
 	}
 
-	masked := Mask(text)
+	masked, nl := structure(text), newline(text)
 	nodes, err := sectionNodes(masked, section)
 	if err != nil {
 		return "", err
@@ -514,8 +562,11 @@ func nodeSave(text, section string, index int, label, name string, rawProps [][]
 		return "", errNotFound
 	}
 	n := nodes[index]
-	if err := checkNames(masked, nodes, &n, label, name); err != nil {
+	if err := checkNames(Mask(text), nodes, &n, label, name); err != nil {
 		return "", err
+	}
+	if n.label != "" && label == "" && len(labelRefs(Mask(text), n.label)) > 0 {
+		return "", editErr("ラベル %s は &%s で参照されているため消せません", n.label, n.label)
 	}
 	current, err := nodeProps(masked, text, n)
 	if err != nil {
@@ -527,7 +578,11 @@ func nodeSave(text, section string, index int, label, name string, rawProps [][]
 	}
 	var edits []edit
 	if n.label != label || n.name != name {
-		edits = append(edits, edit{n.start, n.open, head + " "})
+		if strings.TrimSpace(text[n.nameEnd:n.open]) == "" {
+			edits = append(edits, edit{n.start, n.open, head + " "})
+		} else { // 名前と開き括弧の間のコメントは残す
+			edits = append(edits, edit{n.start, n.nameEnd, head})
+		}
 	}
 	have := map[string]bool{}
 	for _, p := range current {
@@ -553,7 +608,7 @@ func nodeSave(text, section string, index int, label, name string, rawProps [][]
 			if ownLine {
 				indent = text[at:a]
 			}
-			edits = append(edits, edit{a, b, statement(indent, p.name, want)})
+			edits = append(edits, edit{a, b, statement(indent, p.name, want, nl)})
 		}
 	}
 	var added strings.Builder
@@ -566,7 +621,7 @@ func nodeSave(text, section string, index int, label, name string, rawProps [][]
 		if strings.TrimSpace(indent) != "" {
 			return "", editErr("このノードにはプロパティを追加できません (1 行で書かれています)")
 		}
-		added.WriteString(indent + "    " + statement(indent+"    ", p[0], p[1]) + "\n")
+		added.WriteString(indent + "    " + statement(indent+"    ", p[0], p[1], nl) + nl)
 	}
 	if added.Len() > 0 {
 		edits = append(edits, edit{at, at, added.String()})
@@ -574,12 +629,8 @@ func nodeSave(text, section string, index int, label, name string, rawProps [][]
 	text = applySpans(text, edits)
 
 	if n.label != "" && label != "" && label != n.label { // &旧ラベル の参照も付け替える
-		masked := Mask(text)
 		var refs []edit
-		for _, m := range regexp.MustCompile(`&`+regexp.QuoteMeta(n.label)).FindAllStringIndex(masked, -1) {
-			if m[1] < len(masked) && (isWord(masked[m[1]]) || masked[m[1]] == '-') {
-				continue
-			}
+		for _, m := range labelRefs(Mask(text), n.label) {
 			refs = append(refs, edit{m[0], m[1], "&" + label})
 		}
 		text = applySpans(text, refs)
@@ -587,8 +638,20 @@ func nodeSave(text, section string, index int, label, name string, rawProps [][]
 	return text, nil
 }
 
+// labelRefs は `&label` の参照の位置 (#define の中も含む)。
+func labelRefs(masked, label string) [][]int {
+	var refs [][]int
+	for _, m := range regexp.MustCompile(`&`+regexp.QuoteMeta(label)).FindAllStringIndex(masked, -1) {
+		if m[1] < len(masked) && (isWord(masked[m[1]]) || masked[m[1]] == '-') {
+			continue
+		}
+		refs = append(refs, m)
+	}
+	return refs
+}
+
 func nodeDelete(text, section string, index int) (string, error) {
-	nodes, err := sectionNodes(Mask(text), section)
+	nodes, err := sectionNodes(structure(text), section)
 	if err != nil {
 		return "", err
 	}
@@ -596,11 +659,29 @@ func nodeDelete(text, section string, index int) (string, error) {
 		return "", errNotFound
 	}
 	n := nodes[index]
-	a, b := lineStart(text, n.start), n.end
-	if strings.HasPrefix(text[n.end:], "\n") {
-		b++
+	at := lineStart(text, n.start)
+	rest := restLineRe.FindString(text[n.end:])
+	if strings.TrimSpace(text[at:n.start]) != "" {
+		// 同じ行の前に他の内容がある: ノードとその前の空白だけを消す
+		return strings.TrimRight(text[:n.start], " \t") + text[n.end:], nil
 	}
-	if strings.HasSuffix(text[:a], "\n\n") {
+	if rest == "" {
+		// 同じ行の後ろに他の内容がある: 字下げは残す
+		return text[:n.start] + strings.TrimLeft(text[n.end:], " \t"), nil
+	}
+	a, b := at, n.end+len(rest)
+	// 説明として読まれる直前の // コメント (nodeNote と同じ範囲) も消す
+	c := a
+	for c > 0 && strings.TrimSpace(text[lineStart(text, c-1):c]) == "" {
+		c = lineStart(text, c-1)
+	}
+	for c > 0 && strings.HasPrefix(strings.TrimSpace(text[lineStart(text, c-1):c]), "//") {
+		c = lineStart(text, c-1)
+		a = c
+	}
+	if strings.HasSuffix(text[:a], "\n\r\n") {
+		a -= 2
+	} else if strings.HasSuffix(text[:a], "\n\n") {
 		a--
 	}
 	return text[:a] + text[b:], nil

@@ -16,7 +16,8 @@ export function kindOf(binding) {
     const inner = props.bindings || '';
     if (/&(mkp|mmv|msc)\b/.test(inner)) return 'mouse';
     if (section === 'macros') return 'macro';
-    if (/&(mo|lt|to|tog|sl)\b/.test(inner.split(',')[0])) return 'layer';
+    // 1 つ目のバインディングで決める (<&kp>, <&mo> でも <&kp &mo> でも同じ結果にする)
+    if (/^&(mo|lt|to|tog|sl)\b/.test(bindingList(inner)[0] || '')) return 'layer';
     return (props.compatible || '').includes('hold-tap') ? 'mod' : 'macro';
   }
   if (['mo', 'lt', 'to', 'tog', 'sl'].includes(name)) return 'layer';
@@ -158,10 +159,12 @@ export function paramsOf(name, depth = 0) {
     if (!node) continue;
     const props = Object.fromEntries(node.props);
     const compatible = props.compatible || '';
-    const types = Array(+(props['#binding-cells'] || '').replace(/\D/g, '') || 0).fill('any');
+    // 引数の数。エンコーダー用 (sensor-rotate) は #sensor-binding-cells に書く
+    const cells = props['#binding-cells'] ?? props['#sensor-binding-cells'] ?? '';
+    const types = Array(+cells.replace(/\D/g, '') || 0).fill('any');
     const words = (props.bindings || '').match(/&\w+|[\w()]+/g) || [];
     if (depth > 4) return types;
-    if (/hold-tap|sticky-key/.test(compatible)) {
+    if (/hold-tap|sticky-key|sensor-rotate/.test(compatible)) {
       words.filter(w => w[0] === '&').slice(0, types.length).forEach((w, i) => {
         types[i] = paramsOf(w.slice(1), depth + 1)?.[0] || 'any';
       });

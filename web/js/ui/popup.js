@@ -1,7 +1,7 @@
 // 候補の一覧 (入力補完と、枠をクリックして選ぶ一覧)。
 
 import {paramsOf, tokensOf} from '../core/binding.js';
-import {editor, el} from './dom.js';
+import {composing, editor, el} from './dom.js';
 import {app} from './session.js';
 
 // ---- 入力補完: 候補の表示と操作 ----
@@ -25,6 +25,16 @@ ac.box.onmousedown = e => {
 editor.addEventListener('scroll', () => acClose());
 
 addEventListener('resize', () => acClose());
+
+// 幅が狭いとページ全体がスクロールする。一覧は画面に固定しているので、基準の部品に付いていかせる
+// (部品が画面の外へ出たら閉じる)
+addEventListener('scroll', () => {
+  if (ac.box.hidden || !ac.input) return;
+  const anchor = (ac.pick && ac.pick.anchorOf(ac.pick.n)) || ac.input;
+  const field = anchor.getBoundingClientRect();
+  if (field.bottom < 0 || field.top > innerHeight) acClose();
+  else acPlace(anchor);
+}, {passive: true});
 
 export function complete(input, provider, {onFocus = false} = {}) {
   providers.set(input, provider);
@@ -77,8 +87,12 @@ export function acRender(context, anchor) {
   }
   ac.body.replaceChildren(...parts);
   ac.box.hidden = false;
+  acPlace(anchor);
+  acMark();   // 大きさが決まってから、選択中の行までスクロールする
+}
 
-  // パネルの幅いっぱいに、基準の部品のすぐ下 (入らなければ上) へ出す
+// パネルの幅いっぱいに、基準の部品のすぐ下 (入らなければ上) へ出す
+export function acPlace(anchor) {
   const field = anchor.getBoundingClientRect(), host = editor.getBoundingClientRect();
   const below = innerHeight - field.bottom - 12, above = field.top - 12;
   const under = below >= 220 || below >= above;
@@ -86,7 +100,6 @@ export function acRender(context, anchor) {
     left: host.left + 10 + 'px', width: host.width - 20 + 'px', maxHeight: Math.min(380, under ? below : above) + 'px',
     top: under ? field.bottom + 4 + 'px' : 'auto', bottom: under ? 'auto' : innerHeight - field.top + 4 + 'px',
   });
-  acMark();   // 大きさが決まってから、選択中の行までスクロールする
 }
 
 // ---- 枠や部品をクリックして選ぶ ----
@@ -94,6 +107,8 @@ export function acRender(context, anchor) {
 // 一覧の中の検索欄で絞り込んで、選んだらその部分だけを置き換える。
 //   anchorOf(n): n 番目を表す部品 (一覧を出す位置と、選んだあとのフォーカス先)
 export function pickToken(n, input = app.edit.input, anchorOf = () => input) {
+  // 手前の引数がまだ無いときは、先にそれを選ぶ (選んだ値は末尾に足すので、n 番目には入らない)
+  n = Math.min(n, tokensOf(input.value).length);
   const token = tokensOf(input.value)[n];
   const end = input.value.trimEnd().length;
   const search = el('input', {className: 'ac-search', placeholder: '名前や説明で絞り込む (例: tab、vol、かな)',
@@ -162,7 +177,7 @@ export function pickKey(e) {
     const step = e.key === 'ArrowDown' ? 1 : -1;
     ac.index = (Math.max(ac.index, step > 0 ? -1 : 0) + step + ac.items.length) % ac.items.length;
     acMark();
-  } else if ((e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) {
+  } else if ((e.key === 'Enter' || e.key === 'Tab') && !composing(e)) {
     if (item) pickAccept(item);
   } else if (e.key === 'Escape') {
     const {n, anchorOf} = ac.pick;
@@ -211,12 +226,12 @@ export function acKey(e) {
     const step = e.key === 'ArrowDown' ? 1 : -1;
     ac.index = (Math.max(ac.index, step > 0 ? -1 : 0) + step + ac.items.length) % ac.items.length;
     acMark();
-  } else if ((e.key === 'Enter' || e.key === 'Tab') && item && !item.exact && !e.isComposing) {
+  } else if ((e.key === 'Enter' || e.key === 'Tab') && item && !item.exact && !composing(e)) {
     acAccept(item);
   } else if (e.key === 'Escape') {
     acClose();
   } else {
-    if (e.key === 'Enter' || e.key === 'Tab') acClose();   // そのまま保存・移動させる
+    if ((e.key === 'Enter' || e.key === 'Tab') && !composing(e)) acClose();   // そのまま保存・移動させる
     return;
   }
   e.preventDefault();

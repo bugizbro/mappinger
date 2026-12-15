@@ -72,3 +72,27 @@ test('入力欄の中身を値にする (空なら書かない)', () => {
   assert.equal(formatValue.layers([]), '');
   assert.equal(formatValue.mods(['MOD_LSFT', 'MOD_RSFT']), '<(MOD_LSFT|MOD_RSFT)>');
 });
+
+test('並び順に意味があるバインディングは、途中の空欄を詰めない', () => {
+  const holdTap = {fixed: ['長押し', 'タップ'], bare: true};
+  assert.equal(joinBindings(holdTap, ['', '&kp']), '<&kp>, <&kp>');
+  assert.equal(joinBindings(holdTap, [' ', '&to_layer_0']), '<&kp>, <&to_layer_0>');
+  assert.equal(joinBindings({fixed: ['そのまま', '修飾と一緒']}, ['', '&kp B']), '<&none>, <&kp B>');
+  assert.equal(joinBindings({fixed: ['時計回り', '反時計回り']}, ['', '&kp DOWN']), '<&none>, <&kp DOWN>');
+  assert.equal(joinBindings(holdTap, ['&mo', '']), '<&mo>');             // 後ろの空欄は今までどおり書かない
+  assert.equal(joinBindings(holdTap, ['', '']), '');
+  assert.equal(joinBindings({fixed: ['押すと'], join: 'cell'}, ['']), '');
+});
+
+test('入力欄の中身は devicetree として正しい形にそろえる', () => {
+  assert.deepEqual(['1.5', '1e3', '-1', '007', ' ', 'abc'].map(formatValue.number), ['<1>', '<1000>', '<0>', '<7>', '', '']);
+  assert.equal(formatValue.number('1e30'), '<4294967295>');
+  assert.equal(formatValue.numbers('1, 2'), '<1 2>');
+  assert.equal(formatValue.numbers('1,2;3'), '<1 2 3>');
+  assert.equal(formatValue.numbers(' , '), '');
+  assert.equal(formatValue.string('Na\\'), '"Na"');
+  assert.equal(formatValue.string('Na\\\\'), '"Na\\\\"');                   // \\ は 1 文字の \ なのでそのまま
+  assert.equal(formatValue.string('a\\"'), '"a"');
+  assert.equal(formatValue.string('"'), '');
+  for (const text of ['1.5', '-1']) assert.match(formatValue.number(text), /^<\s*\d+\s*>$/);
+});

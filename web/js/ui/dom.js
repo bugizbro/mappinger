@@ -20,6 +20,10 @@ export const numberIn = (node, prefix) => +node.getAttribute('class').match(new 
 
 export const fit = area => { area.rows = Math.min(12, area.value.split('\n').length); };
 
+// 日本語などの変換中のキー入力か。Safari は変換を確定する Enter を、変換が終わったあとに
+// isComposing = false・keyCode 229 で知らせてくるので、両方を見る
+export const composing = e => e.isComposing || e.keyCode === 229;
+
 // ---- 動作の図解 ----
 // バインディングを「何がどの順で押されるか」の木にして、アイコンで描く。
 //   同時に押すもの (LG(V)、コンボ) は + でつないで 1 つの枠に入れる

@@ -45,6 +45,19 @@ func (a *app) allow(hosts ...string) {
 	}
 }
 
+// hostNames は、ブラウザが Host ヘッダーに書く形 (<名前>:<ポート>) を返す。
+// ポート 80 のときはブラウザが ":80" を省くので、名前だけのものも含める。
+func hostNames(port int, names ...string) []string {
+	var hosts []string
+	for _, name := range names {
+		hosts = append(hosts, fmt.Sprintf("%s:%d", name, port))
+		if port == 80 {
+			hosts = append(hosts, name)
+		}
+	}
+	return hosts
+}
+
 // ServeHTTP は、他サイトのページからこのサーバーを操作されないよう、Host と Origin を確かめてから処理する。
 func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.mu.RLock()
@@ -196,9 +209,7 @@ func (a *app) serveTailnet(port int) {
 			log.Printf("Tailscale (%s) で待ち受けできません: %v", ip, err)
 			continue
 		}
-		for _, host := range append([]string{ip}, names...) {
-			a.allow(fmt.Sprintf("%s:%d", host, port))
-		}
+		a.allow(hostNames(port, append([]string{ip}, names...)...)...)
 		log.Printf("Tailscale: http://%s:%d/ でも表示中", append(names, ip)[0], port)
 		http.Serve(listener, a)
 	}

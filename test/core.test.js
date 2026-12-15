@@ -29,6 +29,10 @@ setState({
     behaviors: [
       node('lt_to_layer_0', {compatible: '"zmk,behavior-hold-tap"', bindings: '<&mo>, <&to_layer_0>', '#binding-cells': '<2>'}),
       node('mt_bspc', {compatible: '"zmk,behavior-hold-tap"', bindings: '<&kp>, <&kp>', '#binding-cells': '<2>'}),
+      node('rot', {compatible: '"zmk,behavior-sensor-rotate-var"', '#sensor-binding-cells': '<2>', bindings: '<&kp>, <&kp>'}),
+      node('hk', {compatible: '"zmk,behavior-hold-tap"', '#binding-cells': '<2>', bindings: '<&kp &mo>'}),
+      node('hk_cells', {compatible: '"zmk,behavior-hold-tap"', '#binding-cells': '<2>', bindings: '<&kp>, <&mo>'}),
+      node('lk', {compatible: '"zmk,behavior-hold-tap"', '#binding-cells': '<2>', bindings: '<&mo &kp>'}),
     ],
   },
 });
@@ -128,4 +132,57 @@ test('候補: 飛び飛びの入力でも見つける', () => {
   assert.equal(rank(KEY_ROWS, 'lsft')[0].row.names[0], 'LSHFT');
   assert.equal(rank(KEY_ROWS, 'バックスペース').length, 0);
   assert.equal(rank(KEY_ROWS, 'backspace')[0].row.names[0], 'BSPC');
+});
+
+test('色分け: 1 つの <> にまとめて書いても、1 つ目のバインディングで決める', () => {
+  assert.deepEqual(['&hk LSHFT 1', '&hk_cells LSHFT 1', '&lk 1 A'].map(kindOf), ['mod', 'mod', 'layer']);
+});
+
+test('引数の種類: エンコーダー用 (sensor-rotate-var) は #sensor-binding-cells から数える', () => {
+  assert.deepEqual(paramsOf('rot'), ['keycode', 'keycode']);
+  const context = bindingContext('&rot ', 5);
+  assert.deepEqual(context.sig.params.length, 2);
+  assert.ok(context.items.some(item => item.insert === 'PG_UP'));
+  assert.equal(bindingContext('&rot PG_UP pg_d', 15, {multi: true}).items[0].insert, 'PG_DN');
+});
+
+// 候補を選んだときの置き換え (web/js/ui/popup.js の acAccept と同じ決まり)
+const accept = (text, item) => {
+  let insert = item.insert, to = item.to;
+  if (item.close) {
+    const have = text.slice(to).match(/^\)*/)[0].length;
+    to += have;
+    insert += ')'.repeat(Math.max(item.close, have));
+  }
+  return text.slice(0, item.from) + insert + text.slice(to);
+};
+const pick = (text, caret, insert) => accept(text, bindingContext(text, caret).items.find(item => item.insert === insert));
+
+test('候補: 括弧が付いている修飾の名前を直しても、括弧が増えたり余ったりしない', () => {
+  assert.equal(pick('&kp LC(A)', 6, 'LC('), '&kp LC(A)');
+  assert.equal(pick('&kp L(A)', 5, 'LS('), '&kp LS(A)');
+  assert.equal(pick('&kp LS(LC(A))', 9, 'LC('), '&kp LS(LC(A))');
+  assert.equal(pick('&kp LS(LC(A))', 8, 'L'), '&kp LS(L)');       // ふつうのキーにするなら LC(A) ごと置き換える
+  assert.equal(pick('&kp LC(A)', 6, 'LCTRL'), '&kp LCTRL');
+  assert.equal(pick('&kp LC(ta', 9, 'TAB'), '&kp LC(TAB)');       // 今までどおり
+  assert.equal(pick('&kp LS(LC(ta)', 12, 'TAB'), '&kp LS(LC(TAB))');
+});
+
+test('候補: , < > ( ) も、入力される文字からキーを探せる', () => {
+  const top = (text, opts) => { const item = bindingContext(text, text.length, opts).items[0]; return [item.insert, item.from, item.to]; };
+  assert.deepEqual(top('&kp ,'), ['COMMA', 4, 5]);
+  assert.deepEqual(top('&kp <'), ['LT', 4, 5]);
+  assert.deepEqual(top('&kp >'), ['GT', 4, 5]);
+  assert.deepEqual(top('&kp ('), ['LPAR', 4, 5]);
+  assert.deepEqual(top('&kp )'), ['RPAR', 4, 5]);
+  assert.deepEqual(top('&mt LSHFT ,'), ['COMMA', 10, 11]);
+  assert.equal(bindingContext('&kp (', 5).items[0].close, 0);
+  assert.deepEqual(top('&kp LS(('), ['LPAR', 7, 8]);
+  assert.equal(bindingContext('&kp LS((', 8).items[0].close, 1);
+  assert.equal(bindingContext('&kp ;', 5).items[0].insert, 'SEMI');
+  // 区切りとして書いた , < > はそのまま (次のバインディングの候補を出す)
+  assert.equal(top('<&kp A>, <', {multi: true})[0][0], '&');
+  assert.equal(top('&kp A ,', {multi: true})[0][0], '&');
+  assert.equal(top('&kp ,', {bare: true})[0][0], '&');
+  assert.equal(bindingContext('&kp LC()', 8).items.length, 0);
 });

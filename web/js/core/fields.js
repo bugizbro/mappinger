@@ -50,7 +50,13 @@ export function bindingRulesFor(section, compatible, name) {
 // バインディングの並びを、プロパティの値 (`<&kp A>, <&kp B>` など) に書き戻す。
 // 1 つも無ければ空文字 (= そのプロパティは書かない)
 export function joinBindings(rules, items) {
-  const live = items.map(item => item.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  let tidy = items.map(item => item.trim().replace(/\s+/g, ' '));
+  if (rules.fixed) {
+    // 並び順に意味があるので、途中の空欄は詰めずに埋める (詰めると「タップ」が「長押し」の位置にずれる)
+    const last = tidy.findLastIndex(Boolean);
+    tidy = tidy.map((item, i) => item || (i < last ? (rules.bare ? '&kp' : '&none') : ''));
+  }
+  const live = tidy.filter(Boolean);
   if (!live.length) return '';
   const cells = live.map(item => `<${item}>`);
   if (rules.join === 'cell') return `<${live.join(' ')}>`;       // 1 つの <> にまとめる
@@ -59,10 +65,20 @@ export function joinBindings(rules, items) {
 }
 
 // 入力欄の中身 → プロパティの値。空なら空文字 (= そのプロパティは書かない)
+// devicetree として正しい形だけを書く (FIELD_SHAPE に合わない値は、次に開いたとき専用の入力欄で扱えなくなる)
 export const formatValue = {
-  number: text => text === '' ? '' : `<${text}>`,
-  numbers: text => text.trim() ? `<${text.trim()}>` : '',
-  string: text => text.trim() ? `"${text.replace(/"/g, '')}"` : '',
+  // 0 以上の整数にそろえる (1.5 → 1、1e3 → 1000、-1 → 0)。セルは 32 ビットまで
+  number: text => {
+    const n = text.trim() === '' ? NaN : Number(text);
+    return Number.isNaN(n) ? '' : `<${Math.min(Math.max(Math.trunc(n), 0), 0xFFFFFFFF)}>`;
+  },
+  // 数字以外 (カンマなど) は区切りとして扱う
+  numbers: text => { const found = text.match(/\d+/g); return found ? `<${found.join(' ')}>` : ''; },
+  // " は書けない。末尾の \ は閉じる " を打ち消してしまうので落とす
+  string: text => {
+    const clean = text.replace(/"/g, '').replace(/^((?:[^\\]|\\.)*)\\$/, '$1');
+    return clean.trim() ? `"${clean}"` : '';
+  },
   layers: picked => picked.length ? `<${picked.join(' ')}>` : '',
   mods: picked => picked.length ? `<(${picked.join('|')})>` : '',
 };

@@ -229,6 +229,7 @@ aside { display: flex; flex-direction: column; overflow: hidden; container-type:
          background: rgba(0, 0, 0, .55); }
 .dialog { width: min(460px, 100%); display: grid; gap: 12px; padding: 24px; border-radius: 16px;
           background: var(--card); border: 2px solid var(--ink); box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
+.dialog:focus { outline: none; }
 .dialog .title { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 900; letter-spacing: .04em; }
 .dialog .title::before { content: ""; width: 6px; height: 20px; border-radius: 2px; background: var(--accent); }
 .dialog .effect > div { display: grid; gap: 4px; justify-items: start; }
@@ -463,7 +464,10 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
   .stage { padding: 12px; }
   .stage-head { flex-wrap: wrap; gap: 8px; }
   #layer-button { font-size: 17px; padding: 4px 10px 4px 6px; gap: 8px; }
-  #layer-menu { width: calc(100vw - 44px); grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  /* メニューは .stage の内側の幅いっぱいに出す (ボタンの左端からだと右にはみ出す) */
+  .stage-head { position: relative; }
+  .picker { position: static; }
+  #layer-menu { width: 100%; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
   #pickbar { order: 3; margin-left: 0; width: 100%; flex-wrap: wrap; padding: 6px 10px; }
   #map { min-height: 0; padding: 4px 0; }
   #map svg { height: auto; }

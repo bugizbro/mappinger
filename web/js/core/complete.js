@@ -70,6 +70,8 @@ export const shownAs = hit => {
 
 export const layerRows = () => state.layers.map((name, i) => ({names: [String(i), name], desc: name, layer: true}));
 
+const KEY_TYPES = ['keycode', 'mod', 'any'];   // キーコードを書く引数
+
 export function sigOf(name, params, index) {
   const title = BEHAVIORS[name]?.[0] || MACRO_CONTROLS[name]?.[0] || '';
   return {name: '&' + name, params: params.map(type => PARAM_LABEL[type] || type), index, title};
@@ -80,11 +82,18 @@ export function sigOf(name, params, index) {
 //   smart: & なしでキー名を打ったら &kp 付きで提案する
 export function bindingContext(text, caret, {multi = false, macro = false, bare = false, smart = false} = {}) {
   const before = text.slice(0, caret);
-  const start = before.search(/[^\s<>,]*$/);
+  // その位置より前の、同じバインディングの部分 (&mt LSHFT など)
+  const headAt = at => { const amp = at > 0 ? before.lastIndexOf('&', at - 1) : -1; return amp < 0 ? '' : before.slice(amp, at); };
+  let start = before.search(/[^\s<>,]*$/);
+  if (start === caret && !bare && /\s[<>,]$/.test(before)) {
+    // キーコードの引数の位置に , < > を 1 文字だけ打ったときは、区切りではなく「その文字を入力するキー」を探す
+    const lead = headAt(caret - 1), words = lead.trim().split(/\s+/);
+    const type = /[<>,]/.test(lead) ? null : paramsOf(words[0].slice(1))?.[words.length - 1];
+    if (KEY_TYPES.includes(type)) start = caret - 1;
+  }
   const end = caret + text.slice(caret).search(/\W|$/);
   const token = before.slice(start);
-  const amp = start > 0 ? before.lastIndexOf('&', start - 1) : -1;
-  const head = amp < 0 ? '' : before.slice(amp, start);
+  const head = headAt(start);
   const item = (hit, extra) => ({...shownAs(hit), from: start, to: end, score: hit.score, ...extra});
 
   const behaviors = query => {
@@ -116,13 +125,26 @@ export function bindingContext(text, caret, {multi = false, macro = false, bare 
   const more = index < params.length - 1;
   const sig = sigOf(name, params, index);
   let query = token, from = start, close = 0, list;
-  if (type === 'keycode' || type === 'mod' || type === 'any') {
+  let toFn = end, toKey = end;   // 置き換える範囲の終わり (LC( などの候補 / ふつうのキーの候補)
+  if (KEY_TYPES.includes(type)) {
     // LC(LS(TAB)) のように修飾の中にいるときは、括弧の内側だけを補完する
-    const paren = token.lastIndexOf('(');
+    let paren = token.lastIndexOf('(');
+    // 「(」だけ、「LS((」のように修飾の名前が前に無い括弧は、( を入力するキーを探している
+    if (paren === token.length - 1 && !/\w/.test(token[paren - 1] || '')) paren = paren ? token.lastIndexOf('(', paren - 1) : -1;
     query = token.slice(paren + 1);
     from = start + paren + 1;
-    close = paren < 0 ? 0 : token.split('(').length - token.split(')').length;
-    if (query.includes(')')) return {query, items: [], sig};
+    close = paren < 0 ? 0 : token.slice(0, paren + 1).split('(').length - token.slice(0, paren + 1).split(')').length;
+    if (query.includes(')') && !(token === ')')) return {query, items: [], sig};   // 「)」だけなら ) を入力するキー
+    if (text[end] === '(') {
+      // すでに括弧が付いている修飾の名前 (LC(A) の LC) を直しているとき:
+      // LC( などの候補は今ある ( まで、ふつうのキーの候補は対応する ) までを置き換える
+      toFn = end + 1;
+      toKey = end + text.slice(end).search(/[\s<>,]|$/);
+      for (let i = end, depth = 0; i < toKey; i++) {
+        if (text[i] === '(') depth++;
+        else if (text[i] === ')' && --depth === 0) { toKey = i + 1; break; }
+      }
+    }
     list = KEY_ROWS;
   } else if (type === 'layer') list = layerRows();
   else list = ENUMS[type] || [];
@@ -131,7 +153,7 @@ export function bindingContext(text, caret, {multi = false, macro = false, bare 
   const boost = row => type === 'mod' && row.group === 'mod' ? (query ? 40 : 300) : 0;
   const items = rank(list, query, {boost}).map(hit => {
     const fn = hit.name.endsWith('(');
-    return item(hit, {from, close: fn ? 0 : close, keep: fn, space: !fn && more});
+    return item(hit, {from, to: fn ? toFn : toKey, close: fn ? 0 : close, keep: fn, space: !fn && more});
   });
   return {query, items, sig};
 }

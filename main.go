@@ -10,6 +10,7 @@ package main
 
 import (
 	"embed"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -58,15 +59,17 @@ func main() {
 	}
 
 	app := newApp(files, web, *dev)
-	app.allow(fmt.Sprintf("127.0.0.1:%d", *port), fmt.Sprintf("localhost:%d", *port))
 	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
 	if err != nil {
 		log.Fatalf("ポート %d で待ち受けできません: %v", *port, err)
 	}
+	// -port 0 のときは空いているポートが割り当てられるので、実際に待ち受けているポートを使う
+	actual := listener.Addr().(*net.TCPAddr).Port
+	app.allow(hostNames(actual, "127.0.0.1", "localhost")...)
 	if !*noTailscale {
-		go app.serveTailnet(*port)
+		go app.serveTailnet(actual)
 	}
-	url := fmt.Sprintf("http://127.0.0.1:%d/", *port)
+	url := fmt.Sprintf("http://127.0.0.1:%d/", actual)
 	log.Printf("%s を %s で表示中 (Ctrl+C で終了)", files.shown(), url)
 	if !*noOpen {
 		openBrowser(url)
@@ -77,6 +80,7 @@ func main() {
 // paths は読むファイルの場所。
 type paths struct {
 	repo, keymap, layout string
+	layoutGiven          bool // -layout で指定された (無いときに黙って格子で代用しない)
 }
 
 func (p paths) name() string { return strings.TrimSuffix(filepath.Base(p.keymap), ".keymap") }
@@ -95,7 +99,17 @@ func locate(repo, keymap, layout string) (paths, error) {
 		return paths{}, err
 	}
 	if keymap == "" {
-		found, _ := filepath.Glob(filepath.Join(repo, "config", "*.keymap"))
+		// filepath.Glob は使わない (パスに [ ] * ? があると、パターンとして解釈されて見つからない)
+		entries, err := os.ReadDir(filepath.Join(repo, "config"))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return paths{}, fmt.Errorf("config を読めません: %v", err)
+		}
+		var found []string
+		for _, entry := range entries {
+			if strings.HasSuffix(entry.Name(), ".keymap") {
+				found = append(found, filepath.Join(repo, "config", entry.Name()))
+			}
+		}
 		switch len(found) {
 		case 0:
 			return paths{}, fmt.Errorf("%s に config/*.keymap が見つかりません。zmk-config のパスか --keymap を指定してください", repo)
@@ -111,10 +125,17 @@ func locate(repo, keymap, layout string) (paths, error) {
 	if _, err := os.Stat(keymap); err != nil {
 		return paths{}, fmt.Errorf(".keymap を開けません: %v", err)
 	}
-	if layout == "" {
+	given := layout != ""
+	if given {
+		file, err := os.Open(layout)
+		if err != nil {
+			return paths{}, fmt.Errorf("レイアウトを開けません: %v", err)
+		}
+		file.Close()
+	} else {
 		layout = strings.TrimSuffix(keymap, ".keymap") + ".json"
 	}
-	return paths{repo: repo, keymap: keymap, layout: layout}, nil
+	return paths{repo: repo, keymap: keymap, layout: layout, layoutGiven: given}, nil
 }
 
 func openBrowser(url string) {

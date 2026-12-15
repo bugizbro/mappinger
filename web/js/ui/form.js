@@ -248,7 +248,17 @@ export function fieldFor(row, section) {
   if (info.type === 'number') {
     const input = el('input', {type: 'number', min: 0, value: value.replace(/\D/g, ''),
                                placeholder: required ? '' : '既定'});
-    input.oninput = () => input.value === '' && !required ? set('', true) : set(formatValue.number(input.value || '0'));
+    // <…> に書けるのは 0 以上の整数だけ。小数点・符号・指数 (1.5、-5、1e3) は打たせない
+    input.addEventListener('beforeinput', e => { if (e.data && /\D/.test(e.data)) e.preventDefault(); });
+    input.oninput = () => {
+      let text = input.value;
+      if (text && !/^\d+$/.test(text)) {   // 貼り付けなどで入ったものは整数に直す
+        const n = Math.max(0, Math.trunc(Number(text)));
+        text = input.value = Number.isSafeInteger(n) ? String(n) : '';
+      }
+      // 先頭の 0 は落とす (devicetree では 010 が 8 進数になる)
+      text === '' && !required ? set('', true) : set(formatValue.number(text.replace(/^0+(?=\d)/, '') || '0'));
+    };
     inline = el('span', {className: 'ctl'}, input, name.endsWith('-ms') ? 'ms' : '');
   } else if (info.type === 'flag') {
     const toggle = el('button', {type: 'button', className: row.skip ? 'switch' : 'switch on', title: 'オン / オフ'});

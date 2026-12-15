@@ -3,7 +3,7 @@
 import {state} from '../core/store.js';
 import {refresh} from './app.js';
 import {choiceBox} from './dialog.js';
-import {$, browser, editor, el, icon, layerGroups, map} from './dom.js';
+import {$, browser, composing, editor, el, icon, layerGroups, map} from './dom.js';
 import {addProp, openNode, renderFields} from './form.js';
 import {openKey} from './keyeditor.js';
 import {acClose} from './popup.js';
@@ -22,7 +22,7 @@ export function startEditor(title) {
   browser.hidden = true;
   editor.scrollTop = 0;
   editor.onkeydown = e => {
-    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.isComposing) save();
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !composing(e)) save();
     if (e.key === 'Escape') go(closeEditor);
   };
   editor.oninput = editor.onclick = markDirty;
@@ -133,9 +133,8 @@ export async function send(request) {
     result = {error: 'サーバーに接続できません'};
   }
   if (result.error) {
-    target.message.textContent = result.error;
-    target.message.className = 'alert';
-    target.message.style.display = 'block';
+    show(target.message, result.error, 'alert');
+    target.message.scrollIntoView({block: 'nearest'});   // ボタンの下に出るので、見える位置まで動かす
     return false;
   }
   // レイヤーを動かしたり足したりしたら、そのレイヤーを表示し続ける
@@ -162,10 +161,20 @@ export async function send(request) {
   return true;
 }
 
+// 編集画面の下にメッセージを出す。前のお知らせを消すタイマーが残っていれば止める
+// (あとから出したエラーや次のお知らせを、前のタイマーが消してしまわないように)
+const timers = new WeakMap();
+
+function show(message, text, className) {
+  clearTimeout(timers.get(message));
+  timers.delete(message);
+  message.textContent = text;
+  message.className = className;
+  message.style.display = 'block';
+}
+
 export function notice(text) {
   const message = app.edit.message;
-  message.textContent = '✓ ' + text;
-  message.className = 'alert ok';
-  message.style.display = 'block';
-  setTimeout(() => { message.style.display = 'none'; }, 2500);
+  show(message, '✓ ' + text, 'alert ok');
+  timers.set(message, setTimeout(() => { message.style.display = 'none'; }, 2500));
 }

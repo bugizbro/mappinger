@@ -1,5 +1,8 @@
 // mappinger: ZMK キーマップのライブプレビュー兼エディタ。
 //
+// Copyright (C) 2026 bugizbro
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 //	mappinger [オプション] [zmk-config のパス]
 //
 // zmk-config の config/<名前>.keymap を読んでブラウザに表示し、画面での編集を .keymap に書き戻す。

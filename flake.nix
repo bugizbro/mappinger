@@ -33,7 +33,7 @@
           };
           vendorHash = null; # 標準ライブラリだけで、外部の Go モジュールは使っていない
           meta = {
-            license = pkgs.lib.licenses.mit;
+            license = pkgs.lib.licenses.gpl3Plus;
             description = "Live preview and editor for ZMK keymaps";
             homepage = "https://github.com/bugizbro/mappinger";
             mainProgram = "mappinger";

@@ -107,7 +107,9 @@ Go 版がそれと 1 文字も違わないことをテストで確かめてい�
 
 ## ライセンス
 
-MIT License
+GPL-3.0-or-later (GNU General Public License v3.0 またはそれ以降)。全文は [LICENSE](LICENSE) にあります。
+
+Copyright (C) 2026 bugizbro
 
 ## 旧 Python 版
 

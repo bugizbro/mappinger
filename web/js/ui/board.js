@@ -1,55 +1,18 @@
+// キーボードの図を SVG で組み立てる。
+
+import {SYMBOLS} from '../core/zmk.js';
+import {state} from '../core/store.js';
+import {act, bindingList, kindOf, layerLabel, legendOf, shortText} from '../core/binding.js';
+import {$, map, svgEl} from './dom.js';
+
 // ---- キーボードの図 ----
 // 物理レイアウト (state.layout) と各レイヤーのバインディングから、SVG の図を組み立てる。
 // レイヤーごとに g.layer-N を作り、表示するレイヤーだけを見せる (showLayer)。
 
-const UNIT = 56;   // キー 1 個分の幅 (px)
-const svgEl = (tag, attrs = {}, ...kids) => {
-  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
-  node.append(...kids);
-  return node;
-};
-const layerLabel = layer => state.layers[Number(layer)] ?? String(layer);
-
-// 図解の木 → キーに書く短い文字 (書けなければ空文字)
-function shortText(node) {
-  switch (node?.t) {
-    case 'key': return node.ph ? '' : node.text;
-    case 'chord': return node.items.map(shortText).join('');
-    case 'layer': return layerLabel(node.layer);
-    case 'mouse': case 'sys': return node.text;
-    case 'note': return shortText(node.item);
-    case 'macro': {
-      // 押されるキーを順に並べる (レイヤー切替や「離す」は文字にしない)
-      const keys = node.steps.filter(step => step.t === 'step' && step.mode !== 'release' && step.node.t !== 'layer')
-        .map(step => shortText(step.node));
-      const joined = keys.join('');
-      return keys.length && [...joined].length <= 6 ? joined : '';
-    }
-    default: return '';
-  }
-}
-
-// バインディング → キーに書く文字。tap: 中央、hold: 下 (長押し)、〜Layer: クリックで移動できるレイヤー
-function legendOf(binding) {
-  const [head, ...args] = binding.split(' ');
-  if (head === '&trans') return {tap: '▽', faint: true};
-  if (head === '&none') return {tap: ''};
-  let node;
-  try {
-    node = act(binding);
-  } catch {
-    node = {t: 'ghost'};
-  }
-  const fallback = () => args.length ? args.map(arg => keyCap(arg).text).join(' ') : head.slice(1);
-  if (node.t === 'ht')
-    return {tap: shortText(node.tap) || fallback(), hold: shortText(node.hold), holdLayer: node.hold.t === 'layer' ? node.hold.layer : null};
-  if (node.t === 'layer') return {tap: shortText(node), tapLayer: node.layer, mode: node.mode};
-  return {tap: shortText(node) || fallback()};
-}
+export const UNIT = 56;   // キー 1 個分の幅 (px)
 
 // レイアウト上のキーの中心 (回転を反映した位置)
-function keyCenter(k) {
+export function keyCenter(k) {
   const cx = (k.x + k.w / 2) * UNIT, cy = (k.y + k.h / 2) * UNIT;
   if (!k.r) return [cx, cy];
   const ox = (k.rx ?? k.x + k.w / 2) * UNIT, oy = (k.ry ?? k.y + k.h / 2) * UNIT;
@@ -57,7 +20,7 @@ function keyCenter(k) {
   return [ox + dx * Math.cos(rad) - dy * Math.sin(rad), oy + dx * Math.sin(rad) + dy * Math.cos(rad)];
 }
 
-function drawBoard() {
+export function drawBoard() {
   const layout = state.layout || [];
   const legends = state.bindings.map(keys => keys.map(legendOf));
   const centers = layout.map(keyCenter);

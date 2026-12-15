@@ -1,9 +1,14 @@
-const TITLES = {keymap: 'レイヤー', combos: 'コンボ', macros: 'マクロ', behaviors: 'Behavior',
+// ZMK の知識: キーコード、標準の behavior、ノードの種類ごとに使えるプロパティ。
+// 画面 (DOM) には触らない、ただのデータ。
+
+export const TITLES = {keymap: 'レイヤー', combos: 'コンボ', macros: 'マクロ', behaviors: 'Behavior',
                 conditional_layers: '条件付きレイヤー'};
-const KINDS = {key: '文字・記号', mod: '修飾キー', layer: 'レイヤー切替', mouse: 'マウス',
+
+export const KINDS = {key: '文字・記号', mod: '修飾キー', layer: 'レイヤー切替', mouse: 'マウス',
                macro: 'マクロ・特殊', system: 'システム', trans: '透過 (下のレイヤーのキー)', none: '無効'};
+
 // 「追加」で最初に入れておく内容: [種類の表示名, ラベルを付けるか, プロパティ]
-const TEMPLATES = {
+export const TEMPLATES = {
   keymap: [['レイヤー', false, []]],
   combos: [['コンボ', false, [['bindings', '<&kp A>'], ['key-positions', '<>'], ['layers', '<0>'],
                               ['require-prior-idle-ms', '<150>']]]],
@@ -31,68 +36,13 @@ const TEMPLATES = {
   ],
 };
 
-const $ = id => document.getElementById(id);
-const map = $('map'), editor = $('editor'), browser = $('browser'), list = $('list');
-const statusEl = $('status'), errorEl = $('error'), info = $('info');
-let version = null;
-let boot = null;           // サーバーの起動 ID。変わったらツールが更新されたので読み込み直す
-let state = {combos: [], layers: [], base: []};
-let edit = null;           // 編集中の対象 (キー or ノード)
-let activeLayer = 0;
-let activeTab = 'combos';
-
-const el = (tag, props = {}, ...kids) => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...kids);
-  return node;
-};
-const layerGroups = () => [...map.querySelectorAll('g[class^="layer-"]')];
-const layerOf = node => node.closest('g[class^="layer-"]');
-const numberIn = (node, prefix) => +node.getAttribute('class').match(new RegExp(prefix + '-(\\d+)'))[1];
-const fit = area => { area.rows = Math.min(12, area.value.split('\n').length); };
-const comboRows = () => activeTab === 'combos' ? list.children : [];
-
-function keyChips(positions, output) {
-  const box = el('span', {className: 'keys'});
-  const caps = positions.map(baseCap);
-  box.append(caps.length > 1
-    ? el('span', {className: 'chord', title: '同時に押す'}, ...joinWith(caps, () => el('span', {className: 'plus', textContent: '+'})))
-    : caps[0] || '');
-  if (output !== undefined) box.append(el('span', {className: 'arrow'}, icon('gives', 'を同時に押すと')), output);
-  return box;
-}
-
-// バインディングの種類 (色分け用)
-function kindOf(binding) {
-  const [head, ...args] = binding.split(' ');
-  const name = head.slice(1);
-  if (name === 'trans' || name === 'none') return name;
-  for (const section of ['macros', 'behaviors']) {
-    const node = state.sections[section].find(n => n.label === name);
-    if (!node) continue;
-    const props = Object.fromEntries(node.props);
-    const inner = props.bindings || '';
-    if (/&(mkp|mmv|msc)\b/.test(inner)) return 'mouse';
-    if (section === 'macros') return 'macro';
-    if (/&(mo|lt|to|tog|sl)\b/.test(inner.split(',')[0])) return 'layer';
-    return (props.compatible || '').includes('hold-tap') ? 'mod' : 'macro';
-  }
-  if (['mo', 'lt', 'to', 'tog', 'sl'].includes(name)) return 'layer';
-  if (['mt', 'sk'].includes(name)) return 'mod';
-  if (['mkp', 'mmv', 'msc'].includes(name)) return 'mouse';
-  if (['bt', 'out', 'bootloader', 'sys_reset', 'soft_off', 'studio_unlock', 'ext_power'].includes(name)) return 'system';
-  if (name !== 'kp') return 'macro';
-  const modifier = /^[LR](SHIFT|SHFT|CTRL|ALT|GUI|WIN|CMD|META)$|^(LEFT|RIGHT)_(SHIFT|CONTROL|ALT|GUI|WIN|COMMAND|META)$/;
-  return modifier.test(args[0]) ? 'mod' : 'key';
-}
-
 // ---- 入力補完: 候補の一覧 ----
 
 // 記号だけで表示されるキー (図で大きく見せる)
-const SYMBOLS = /^[⇧⌃⌥⌘⌫⌦⏎␣⇥⎋⇪←→↑↓↖↘⇞⇟⏮⏭⏯🔇🔊🔉🔆🔅]+$/u;
+export const SYMBOLS = /^[⇧⌃⌥⌘⌫⌦⏎␣⇥⎋⇪←→↑↓↖↘⇞⇟⏮⏭⏯🔇🔊🔉🔆🔅]+$/u;
 
 // キーコード: [名前 (別名を空白区切り), 記号, 説明]。先頭の名前が既定で入力される
-const KEY_GROUPS = {
+export const KEY_GROUPS = {
   mod: [
     ['LSHFT LEFT_SHIFT LSHIFT', '⇧', '左 Shift'],
     ['LCTRL LEFT_CONTROL', '⌃', '左 Control'],
@@ -206,7 +156,9 @@ const KEY_GROUPS = {
     ['KP_LPAR KP_LEFT_PARENTHESIS', '(', 'テンキー ('], ['KP_RPAR KP_RIGHT_PARENTHESIS', ')', 'テンキー )'],
   ],
 };
-const KEY_ROWS = [];
+
+export const KEY_ROWS = [];
+
 (() => {
   const add = (group, names, mark, desc, ch) =>
     KEY_ROWS.push({group, names: names.split(' '), mark, desc, ch: ch ?? (group === 'symbol' ? mark : '')});
@@ -219,7 +171,7 @@ const KEY_ROWS = [];
 })();
 
 // 標準の behavior: [名前, 説明, 引数の種類]
-const BEHAVIORS = {
+export const BEHAVIORS = {
   kp: ['Key Press', 'キーを押す', ['keycode']],
   mt: ['Mod-Tap', '長押しで修飾キー / 単押しでキー', ['mod', 'keycode']],
   lt: ['Layer-Tap', '長押しでレイヤー / 単押しでキー', ['layer', 'keycode']],
@@ -248,7 +200,8 @@ const BEHAVIORS = {
   bl: ['Backlight', 'バックライトを操作する', ['bl']],
   inc_dec_kp: ['Sensor Rotate Key Press', 'エンコーダー: 時計回り / 反時計回りのキー', ['keycode', 'keycode']],
 };
-const MACRO_CONTROLS = {
+
+export const MACRO_CONTROLS = {
   macro_tap: ['これ以降のバインディングをタップする (押して離す)', []],
   macro_press: ['これ以降のバインディングを押したままにする', []],
   macro_release: ['これ以降のバインディングを離す', []],
@@ -260,18 +213,22 @@ const MACRO_CONTROLS = {
   macro_param_2to1: ['マクロの第 2 引数を、次のバインディングの第 1 引数に渡す', []],
   macro_param_2to2: ['マクロの第 2 引数を、次のバインディングの第 2 引数に渡す', []],
 };
+
 // マクロの制御用バインディングの、ひとことでの意味
-const MACRO_SHORT = {
+export const MACRO_SHORT = {
   macro_tap: 'ここからタップ (押して離す)', macro_press: 'ここから押したままにする', macro_release: 'ここから離す',
   macro_pause_for_release: 'キーを離すまで待つ', macro_wait_time: '次までの間隔 (ms)', macro_tap_time: '押している長さ (ms)',
   macro_param_1to1: '引数1 → 次の動作の第1引数', macro_param_1to2: '引数1 → 次の動作の第2引数',
   macro_param_2to1: '引数2 → 次の動作の第1引数', macro_param_2to2: '引数2 → 次の動作の第2引数',
 };
-const PARAM_LABEL = {keycode: 'キーコード', mod: '修飾キー', layer: 'レイヤー', mkp: 'マウスボタン', mmv: '移動方向',
+
+export const PARAM_LABEL = {keycode: 'キーコード', mod: '修飾キー', layer: 'レイヤー', mkp: 'マウスボタン', mmv: '移動方向',
   msc: 'スクロール方向', bt: 'BT コマンド', profile: 'プロファイル番号', out: '出力先', ep: '電源コマンド',
   rgb: 'RGB コマンド', bl: 'バックライトコマンド', ms: 'ミリ秒', any: '引数'};
-const enumRows = list => list.map(([names, desc, mark = '']) => ({names: names.split(' '), desc, mark}));
-const ENUMS = {
+
+export const enumRows = list => list.map(([names, desc, mark = '']) => ({names: names.split(' '), desc, mark}));
+
+export const ENUMS = {
   mkp: enumRows([['MB1 LCLK', '左クリック'], ['MB2 RCLK', '右クリック'], ['MB3 MCLK', '中クリック (ホイール)'],
              ['MB4', '戻るボタン'], ['MB5', '進むボタン']]),
   mmv: enumRows([['MOVE_UP', '上へ', '↑'], ['MOVE_DOWN', '下へ', '↓'], ['MOVE_LEFT', '左へ', '←'], ['MOVE_RIGHT', '右へ', '→']]),
@@ -297,7 +254,8 @@ const ENUMS = {
                 ['"tap-unless-interrupted"', '時間内に他のキーを押したときだけ長押し扱い']]),
   cells: enumRows([['<0>', '引数なし (&name)'], ['<1>', '引数 1 つ (&name A)'], ['<2>', '引数 2 つ (&name A B)']]),
 };
-const COMPATIBLES = {
+
+export const COMPATIBLES = {
   macros: enumRows([['"zmk,behavior-macro"', 'マクロ (引数なし)'], ['"zmk,behavior-macro-one-param"', 'マクロ (引数 1 つ)'],
                 ['"zmk,behavior-macro-two-param"', 'マクロ (引数 2 つ)']]),
   behaviors: enumRows([['"zmk,behavior-hold-tap"', 'Hold-Tap: 長押しと単押しで別の動作'],
@@ -311,11 +269,12 @@ const COMPATIBLES = {
 };
 
 // プロパティ: [名前, 選んだときに入れる値, 説明]
-const NODE_PROPS = [
+export const NODE_PROPS = [
   ['compatible', '', '種類'], ['#binding-cells', '<0>', '呼び出すときの引数の数'],
   ['bindings', '<&kp A>', '実行する動作'], ['display-name', '"Name"', 'ZMK Studio に出す名前'],
 ];
-const PROPS = {
+
+export const PROPS = {
   combos: [
     ['bindings', '<&kp A>', '同時押ししたときの動作'],
     ['key-positions', '<>', '同時押しするキーの位置 (「キーを選ぶ」で図から選べます)'],
@@ -374,3 +333,37 @@ const PROPS = {
   ],
   'key-repeat': [...NODE_PROPS, ['usage-pages', '<HID_USAGE_KEY>', '繰り返す対象の HID usage page']],
 };
+
+export const KEY_INDEX = new Map(KEY_ROWS.flatMap(row => row.names.map(name => [name, row])));
+
+export const MOD_FN = {LS: ['⇧', 'Shift'], LC: ['⌃', 'Control'], LA: ['⌥', 'Alt / Option'], LG: ['⌘', 'GUI (Command)'],
+                RS: ['⇧', '右 Shift'], RC: ['⌃', '右 Control'], RA: ['⌥', '右 Alt'], RG: ['⌘', '右 GUI']};
+
+export const LAYER_MODE = {mo: '押している間', to: 'へ切替', tog: 'オン / オフ', sl: '次の 1 キーだけ'};
+
+// ---- ノードの編集フォーム ----
+// プロパティは生の文字列ではなく、種類に合った入力欄で編集する。そのノードで使える設定は最初から全部並べ、
+// 何も入れなければ書かない (= ZMK の既定値)。使える設定はノードの種類 (compatible) で変わるので、そのつど作り直す。
+
+export const REQUIRED = ['compatible', '#binding-cells', '#sensor-binding-cells', 'bindings', 'key-positions', 'if-layers', 'then-layer'];
+
+export const FIELD_TYPES = {
+  bindings: 'bindings', 'sensor-bindings': 'bindings', 'key-positions': 'positions',
+  'hold-trigger-key-positions': 'numbers', layers: 'layers', 'if-layers': 'layers', 'then-layer': 'layer',
+  mods: 'mods', 'keep-mods': 'mods', flavor: 'enum', compatible: 'enum', '#binding-cells': 'enum',
+  '#sensor-binding-cells': 'enum', 'display-name': 'string',
+};
+
+// その入力欄で扱える書き方か (扱えない値は、壊さないよう生の文字列のまま編集する)
+export const FIELD_SHAPE = {
+  number: /^<\s*\d+\s*>$/, numbers: /^<[\d\s]*>$/, layers: /^<[\d\s]*>$/, layer: /^<\s*\d+\s*>$/,
+  mods: /^<\s*\(?\s*MOD_\w+(\s*\|\s*MOD_\w+)*\s*\)?\s*>$/, string: /^"[^"]*"$/, flag: /^$/,
+};
+
+// 種類ごとに決まっている、呼び出すときの引数の数 (#binding-cells)。種類から決まるので入力欄は出さない
+export const CELLS = {macro: 0, 'macro-one-param': 1, 'macro-two-param': 2, 'hold-tap': 2, 'tap-dance': 0, 'mod-morph': 0,
+               'sticky-key': 1, 'sensor-rotate': 0, 'sensor-rotate-var': 2, 'caps-word': 0, 'key-repeat': 0};
+
+export const cellsFor = compatible => CELLS[compatible.replace(/"|zmk,behavior-/g, '').trim()];
+
+export const isCells = name => /^#(sensor-)?binding-cells$/.test(name);

@@ -41,11 +41,24 @@
         default = mappinger;
       });
 
+      # nix flake check: Go 側 (ビルド時にテストが走る) と、画面側のロジックのテスト
+      checks = forAllSystems (pkgs: {
+        go = self.packages.${pkgs.stdenv.hostPlatform.system}.mappinger;
+        web = pkgs.runCommand "mappinger-web-tests" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+          cp -r ${./web} web
+          cp -r ${./test} test
+          cp ${./package.json} package.json
+          node --test test/*.test.js
+          touch $out
+        '';
+      });
+
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
           packages = [
             pkgs.go
             pkgs.gopls
+            pkgs.nodejs # 画面側のロジックのテスト (node --test) 用
           ];
         };
       });

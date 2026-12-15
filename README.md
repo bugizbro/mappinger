@@ -64,13 +64,26 @@ main.go      起動とオプション、読むファイルの決定
 state.go     .keymap の監視と、画面に渡すデータの組み立て
 server.go    HTTP (/state, /events, /edit)、Tailscale での待ち受け
 internal/keymap/   .keymap の読み取りと書き換え
-web/         画面 (index.html, style.css, js/)
+web/         画面 (index.html, style.css)
+web/js/core/ 画面側のロジック。DOM に触らないので Node でテストできる
+  zmk.js       ZMK の知識 (キーコード、behavior、使えるプロパティ)
+  store.js     いま表示しているキーマップの内容
+  binding.js   バインディングの解釈 (何がどの順で押されるか)
+  complete.js  入力補完の候補
+web/js/ui/   表示と操作
+  dom.js       要素の取得と生成、アイコン
+  viz.js       動作の図解
+  board.js     キーボードの図 (SVG)
+  app.js       図の操作、編集フォーム、候補の一覧、保存、自動更新
+test/        画面側のロジックのテスト
 flake.nix    Nix のパッケージと開発用シェル
 ```
 
 ```sh
-nix develop                      # Go と gopls の入ったシェル
+nix develop                      # Go、gopls、Node の入ったシェル
 go test ./...                    # .keymap の読み書きのテスト
+node --test test/*.test.js       # 画面側のロジックのテスト
+nix flake check                  # 上の 2 つをまとめて
 go run . -dev web ~/home/projects/zmk-config-roBa   # web/ を書き換えるとページが読み込み直される
 nix build                        # ./result/bin/mappinger (テストも走る)
 ```
@@ -78,8 +91,8 @@ nix build                        # ./result/bin/mappinger (テストも走る)
 `internal/keymap/testdata/golden.json` は、元になった Python 版に同じ入力を与えた結果です。
 Go 版がそれと 1 文字も違わないことをテストで確かめています。
 
-`web/js/` は番号順に読み込む普通のスクリプトで、トップレベルの定義を共有しています
-(まだ ES モジュールには分けていません)。
+`web/js/` は ES モジュールです。`core/` は `ui/` を読み込まず、`ui/` から `core/` を使う一方向の依存にしています。
+`ui/app.js` はまだ 1 つの大きなファイルで、編集フォームや候補の一覧などには分けていません。
 
 ## 旧 Python 版
 

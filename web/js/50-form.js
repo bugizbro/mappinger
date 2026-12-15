@@ -317,7 +317,7 @@ function openNode(section, index) {
   const isNew = index < 0;
   const source = isNew ? null : state.sections[section][index];
   edit = {type: 'node', section, index, version, rows: [], picking: section === 'combos' && isNew};
-  startEditor(isNew ? `${TITLES[section]}を追加` : `${TITLES[section]}: ${source.label || source.name}`);
+  startEditor(isNew ? `${TITLES[section]}を追加` : TITLES[section]);
   if (section === 'combos' && !isNew && !layerGroups()[activeLayer]?.querySelector('g.combopos-' + index)) {
     const box = map.querySelector('g.combopos-' + index);
     if (box) showLayer(layerGroups().indexOf(layerOf(box)));
@@ -336,17 +336,27 @@ function openNode(section, index) {
       choiceControl(template.map(([title], i) => ({value: String(i), title})), '0', picked => fill(template[+picked][2])));
   }
 
-  edit.name = el('input', {value: source?.name || '', placeholder: 'my_name', spellcheck: false});
-  edit.label = el('input', {value: source?.label || '', spellcheck: false});
+  // 名前は見出しの中でそのまま書き換える (入力欄を別に並べない)。
+  // devicetree のノードには「ノード名」と、&名前 で呼び出すための「ラベル」がある (`pair: pair { … }` の左がラベル)。
+  // マクロと Behavior はラベルで呼び出すので見出しにはラベルを出し、ノード名は同じ名前にそろえておく。
+  // (もとから別々の名前にしてあるノードは、ラベルだけを変える)
+  edit.name = el('input', {value: source?.name || ''});     // 画面には出さない、値の入れ物
+  edit.label = el('input', {value: source?.label || ''});
   const withLabel = isNew ? template[0][1] : !!source.label || section === 'macros' || section === 'behaviors';
-  if (withLabel) {
-    if (isNew) edit.name.oninput = () => { edit.label.value = edit.name.value; };
-    editor.append(el('div', {className: 'names'},
-      el('div', {}, el('label', {textContent: '名前'}), edit.name),
-      el('div', {}, el('label', {textContent: 'ラベル (&ラベル で呼び出す)'}), edit.label)));
-  } else {
-    editor.append(el('label', {textContent: '名前'}), edit.name);
-  }
+  const linked = isNew || !source.label || source.label === source.name;
+  const shown = el('input', {
+    className: 'title-name', value: (withLabel && source?.label) || source?.name || '', placeholder: '名前を入力',
+    spellcheck: false, autocomplete: 'off',
+    title: withLabel ? '名前を変える (キーに割り当てるときは &名前 と書きます)' : '名前を変える',
+  });
+  const fitName = () => { shown.size = Math.max(shown.value ? 4 : 9, [...shown.value].length + 1); };
+  shown.oninput = () => {
+    if (withLabel) edit.label.value = shown.value;
+    if (!withLabel || linked) edit.name.value = shown.value;
+    fitName();
+  };
+  fitName();
+  editor.querySelector('.tools').before(...(withLabel ? [el('span', {className: 'amp', textContent: '&'})] : []), shown);
 
   if (section === 'combos') {
     edit.chips = el('div');
@@ -377,7 +387,8 @@ function openNode(section, index) {
     extra.push(remove);
   }
   finishEditor(...extra);
-  edit.name.focus();
+  if (isNew) shown.focus();
+  else editor.focus();   // 入力欄にはカーソルを置かず、Esc だけ効くようにする
 }
 
 // プロパティ 1 つ分の入れ物を足す (画面への反映は renderFields)

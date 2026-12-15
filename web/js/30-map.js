@@ -113,6 +113,7 @@ function startEditor(title) {
   editor.replaceChildren(el('div', {className: 'title'}, title, el('span', {className: 'tools'},
     el('button', {type: 'button', className: 'icon', title: '閉じる (Esc)', onclick: () => go(closeEditor)}, icon('close')))));
   editor.hidden = false;
+  editor.tabIndex = -1;
   browser.hidden = true;
   editor.scrollTop = 0;
   editor.onkeydown = e => {

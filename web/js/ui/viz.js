@@ -3,7 +3,7 @@
 import {BEHAVIORS, ENUMS, LAYER_MODE} from '../core/zmk.js';
 import {state} from '../core/store.js';
 import {act, bindingList, keyNode} from '../core/binding.js';
-import {$, el, icon} from './dom.js';
+import {el, icon} from './dom.js';
 
 export function keyChips(positions, output) {
   const box = el('span', {className: 'keys'});

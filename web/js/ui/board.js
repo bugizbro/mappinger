@@ -3,7 +3,7 @@
 import {SYMBOLS} from '../core/zmk.js';
 import {state} from '../core/store.js';
 import {act, bindingList, kindOf, layerLabel, legendOf, shortText} from '../core/binding.js';
-import {$, map, svgEl} from './dom.js';
+import {map, svgEl} from './dom.js';
 
 // ---- キーボードの図 ----
 // 物理レイアウト (state.layout) と各レイヤーのバインディングから、SVG の図を組み立てる。

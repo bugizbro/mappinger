@@ -1,4 +1,10 @@
+# ビルドしたもの
+/mappinger
+/dist/
+
+# 旧 Python 版の実行環境
 .venv/
 __pycache__/
 *.pyc
+
 .DS_Store

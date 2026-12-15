@@ -1,0 +1,381 @@
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/bt.h>
+#include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/outputs.h>
+#include <dt-bindings/zmk/pointing.h>
+
+&mt {
+    flavor = "balanced";
+    quick-tap-ms = <0>;
+};
+
+&trackball {
+    automouse-layer = <4>;
+    scroll-layers = <5>;
+    snipe-layers = <7>;
+
+    // ジェスチャー: MOUSE レイヤーで A/S/D/F (右手は N/M/,/.) を押しながらボールを動かす
+    // bindings の順番は 右, 左, 上, 下。tick が大きいほど大きく動かさないと発動しない
+    // (動かし続けると tick ごとに繰り返し発動する)
+
+    gesture_a {  // A: Mission Control / デスクトップ切替
+        layers = <8>;
+        bindings =
+            <&kp LC(RIGHT)>,
+            <&kp LC(LEFT)>,
+            <&kp LC(UP)>,
+            <&kp LC(DOWN)>;
+        tick = <200>;
+        wait-ms = <5>;
+        tap-ms = <20>;
+    };
+
+    gesture_s {  // S: 曲送り / 音量
+        layers = <9>;
+        bindings =
+            <&kp C_NEXT>,
+            <&kp C_PREV>,
+            <&kp C_VOL_UP>,
+            <&kp C_VOL_DN>;
+        tick = <60>;
+        wait-ms = <5>;
+        tap-ms = <20>;
+    };
+
+    gesture_d {  // D: タブ切替 / ペースト(上) / コピー(下)
+        layers = <10>;
+        bindings =
+            <&kp LC(TAB)>,
+            <&kp LC(LS(TAB))>,
+            <&kp LG(V)>,
+            <&kp LG(C)>;
+        tick = <200>;
+        wait-ms = <5>;
+        tap-ms = <20>;
+    };
+
+    gesture_f {  // F: 進む / 戻る / ページ先頭 / ページ末尾
+        layers = <11>;
+        bindings =
+            <&kp LG(RBKT)>,
+            <&kp LG(LBKT)>,
+            <&kp LG(UP)>,
+            <&kp LG(DOWN)>;
+        tick = <200>;
+        wait-ms = <5>;
+        tap-ms = <20>;
+    };
+};
+
+/ {
+    combos {
+        compatible = "zmk,combos";
+
+        // 打鍵中の誤爆防止: 直前150ms以内にキーを押していたら発動しない
+
+        backslash {
+            bindings = <&kp BACKSLASH>;
+            key-positions = <2 13>;
+            layers = <0>;
+            require-prior-idle-ms = <150>;
+        };
+
+        minus {
+            bindings = <&kp MINUS>;
+            key-positions = <12 13>;
+            layers = <0>;
+            require-prior-idle-ms = <150>;
+        };
+
+        underscore {
+            bindings = <&kp UNDERSCORE>;
+            key-positions = <24 25>;
+            layers = <0>;
+            require-prior-idle-ms = <150>;
+        };
+
+        paren_pair {
+            bindings = <&pair LPAR RPAR>;
+            key-positions = <6 7>;
+            layers = <0>;
+            require-prior-idle-ms = <150>;
+        };
+
+        brace_pair {
+            bindings = <&pair LBRC RBRC>;
+            key-positions = <18 19>;
+            layers = <0>;
+            require-prior-idle-ms = <150>;
+        };
+
+        bracket_pair {
+            bindings = <&pair LBKT RBKT>;
+            key-positions = <30 31>;
+            layers = <0>;
+            require-prior-idle-ms = <150>;
+        };
+
+        squote_pair {
+            bindings = <&pair SQT SQT>;
+            key-positions = <7 8>;
+            layers = <0>;
+            require-prior-idle-ms = <150>;
+        };
+
+        dquote_pair {
+            bindings = <&pair DQT DQT>;
+            key-positions = <19 20>;
+            layers = <0>;
+            require-prior-idle-ms = <150>;
+        };
+
+        grave_pair {
+            bindings = <&pair GRAVE GRAVE>;
+            key-positions = <31 32>;
+            layers = <0>;
+            require-prior-idle-ms = <150>;
+        };
+
+        tab {  // W+E
+            bindings = <&kp TAB>;
+            key-positions = <0 1>;
+            layers = <0>;
+            require-prior-idle-ms = <150>;
+        };
+
+        code_fence {
+            bindings = <&code_fence>;
+            key-positions = <8 9>;
+            layers = <0>;
+            require-prior-idle-ms = <150>;
+        };
+
+        back {
+            bindings = <&kp C_AC_UNDO>;
+            key-positions = <10 22>;
+            require-prior-idle-ms = <150>;
+        };
+    };
+
+    macros {
+        // レイヤー0へ戻ってから、指定したキーを入力
+
+        to_layer_0: to_layer_0 {
+            compatible = "zmk,behavior-macro-one-param";
+            #binding-cells = <1>;
+            bindings = <&to 0 &macro_param_1to1 &kp MACRO_PLACEHOLDER>;
+        };
+
+        // マウスボタン: 押している間は押しっぱなし (ドラッグ可)、離したらレイヤー0へ戻る
+
+        mkp_to0: mkp_to0 {
+            compatible = "zmk,behavior-macro-one-param";
+            #binding-cells = <1>;
+            bindings =
+                <&macro_param_1to1>,
+                <&macro_press>,
+                <&mkp MACRO_PLACEHOLDER>,
+                <&macro_pause_for_release>,
+                <&macro_param_1to1>,
+                <&macro_release>,
+                <&mkp MACRO_PLACEHOLDER>,
+                <&macro_tap>,
+                <&to 0>;
+        };
+
+        // 2つのキーを続けて入力し、← で間に戻る (括弧ペア用)
+
+        pair: pair {
+            compatible = "zmk,behavior-macro-two-param";
+            #binding-cells = <2>;
+            bindings =
+                <&macro_param_1to1>,
+                <&macro_tap>,
+                <&kp MACRO_PLACEHOLDER &macro_param_2to1>,
+                <&macro_tap>,
+                <&kp MACRO_PLACEHOLDER>,
+                <&macro_tap>,
+                <&kp LEFT>;
+        };
+
+        // ``` を入力 (コードフェンス)
+
+        code_fence: code_fence {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <30>;
+            tap-ms = <30>;
+            bindings = <&macro_tap>, <&kp GRAVE &kp GRAVE &kp GRAVE>;
+        };
+
+        // 左クリック → 少し待ってペースト (Cmd+V) → レイヤー0へ戻る
+
+        click_paste: click_paste {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings =
+                <&macro_wait_time 100>,
+                <&macro_tap>,
+                <&mkp MB1 &kp LG(V) &to 0>;
+        };
+    };
+
+    behaviors {
+        // エンコーダ: 時計回りで上スクロール / 反時計回りで下スクロール
+
+        enc_scroll: enc_scroll {
+            compatible = "zmk,behavior-sensor-rotate";
+            #sensor-binding-cells = <0>;
+            bindings = <&msc SCRL_UP>, <&msc SCRL_DOWN>;
+            tap-ms = <20>;
+        };
+
+        // 長押し: 指定したレイヤー / 単押し: レイヤー0へ戻ってキーを入力
+
+        lt_to_layer_0: lt_to_layer_0 {
+            compatible = "zmk,behavior-hold-tap";
+            bindings = <&mo>, <&to_layer_0>;
+
+            #binding-cells = <2>;
+            tapping-term-ms = <200>;
+        };
+
+        // 単押し: 第2引数のキー / 長押し: 第1引数のキー
+        // 長押しで Backspace を連打したいときは「単押し→すぐ長押し」(quick-tap)
+        // 文字入力の直後は長押し判定しない (require-prior-idle) ので誤爆しにくい
+
+        mt_bspc: mt_bspc {
+            compatible = "zmk,behavior-hold-tap";
+            bindings = <&kp>, <&kp>;
+
+            #binding-cells = <2>;
+            flavor = "balanced";
+            tapping-term-ms = <200>;
+            quick-tap-ms = <175>;
+            require-prior-idle-ms = <150>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+&kp Q               &kp W         &kp E         &kp R                   &kp T                                                   &kp Y        &kp U  &kp I      &kp O    &lt_to_layer_0 4 P
+&kp A               &kp S         &kp D         &kp F                   &kp G        &mt_bspc LEFT_GUI ESCAPE    &kp MINUS      &kp H        &kp J  &kp K      &kp L    &kp SQT
+&mt_bspc LCTRL Z    &kp X         &kp C         &kp V                   &kp B        &kp COLON                   &kp SEMICOLON  &kp N        &kp M  &kp COMMA  &kp DOT  &mt RIGHT_SHIFT SLASH
+&kp LEFT_SHIFT      &kp LEFT_WIN  &kp LEFT_ALT  &lt_to_layer_0 6 LANG1  &lt 1 SPACE  &lt_to_layer_0 3 LANG2      &kp BACKSPACE  &lt 2 ENTER                             &lt_to_layer_0 5 ESCAPE
+            >;
+
+            sensor-bindings = <&enc_scroll>;
+        };
+
+        FUNCTION {
+            bindings = <
+&trans           &kp KP_NUMBER_7  &kp KP_NUMBER_8  &kp KP_NUMBER_9  &trans                      &kp F7  &kp F8  &kp F9  &kp F12  &trans
+&trans           &kp KP_NUMBER_4  &kp KP_NUMBER_5  &kp KP_NUMBER_6  &trans  &trans      &trans  &kp F4  &kp F5  &kp F6  &kp F11  &trans
+&kp KP_NUMBER_0  &kp KP_NUMBER_1  &kp KP_NUMBER_2  &kp KP_NUMBER_3  &trans  &trans      &trans  &kp F1  &kp F2  &kp F3  &kp F10  &trans
+&trans           &trans           &trans           &trans           &trans  &trans      &kp DEL &kp TAB                          &trans
+            >;
+
+            sensor-bindings = <&inc_dec_kp PG_UP PAGE_DOWN>;
+        };
+
+        NUM {
+            bindings = <
+&kp PERCENT     &kp KP_NUMBER_1  &kp KP_NUMBER_2  &kp KP_NUMBER_3  &kp PLUS                                     &kp CARET        &kp DOLLAR    &kp LEFT_PARENTHESIS  &kp RIGHT_PARENTHESIS  &kp AT_SIGN
+&kp PERIOD      &kp KP_NUMBER_4  &kp KP_NUMBER_5  &kp KP_NUMBER_6  &kp ASTERISK  &kp MINUS      &kp UNDERSCORE  &kp HASH         &kp TILDE     &kp LEFT_BRACE        &kp RIGHT_BRACE        &kp PERCENT
+&kp KP_N0       &kp KP_NUMBER_7  &kp KP_NUMBER_8  &kp KP_NUMBER_9  &kp SLASH     &kp EQUAL      &kp PERIOD      &kp EXCLAMATION  &kp QUESTION  &kp LEFT_BRACKET      &kp RIGHT_BRACKET      &kp BACKSLASH
+&kp LEFT_SHIFT  &trans           &trans           &trans           &trans        &trans         &trans          &trans                                                                      &kp PIPE
+            >;
+        };
+
+        ARROW {
+            bindings = <
+&kp ESCAPE      &kp LC(LS(TAB))  &kp UP_ARROW    &kp LC(TAB)              &trans                       &trans          &trans          &trans        &trans           &trans
+&kp HOME        &kp LEFT_ARROW   &kp DOWN_ARROW  &kp RIGHT_ARROW          &kp END  &trans      &trans  &kp LEFT_ARROW  &kp DOWN_ARROW  &kp UP_ARROW  &kp RIGHT_ARROW  &trans
+&kp LEFT_SHIFT  &kp LCMD         &trans          &kp LG(LS(RIGHT_ARROW))  &trans   &trans      &trans  &trans          &trans          &trans        &trans           &trans
+&trans          &trans           &trans          &trans                   &trans   &trans      &trans  &trans                                                         &trans
+            >;
+
+            sensor-bindings = <&inc_dec_kp LC(PAGE_UP) LC(PAGE_DOWN)>;
+        };
+
+        MOUSE {
+            bindings = <
+&trans  &trans  &trans  &trans  &trans                      &trans  &kp C_PREVIOUS  &trans        &kp C_NEXT    &trans
+&trans  &mo 8   &mo 9   &mo 10  &mo 11  &trans      &trans  &mo 7   &mkp_to0 MB1    &mkp_to0 MB3  &mkp_to0 MB2  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &mo 8   &mo 9           &mo 10        &mo 11        &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans                                              &trans
+            >;
+        };
+
+        SCROLL {
+            bindings = <
+&trans  &trans  &trans  &trans  &trans                      &trans  &kp C_PREVIOUS  &trans  &kp C_NEXT     &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &kp LC(LEFT)    &trans  &kp LC(RIGHT)  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &trans          &trans  &trans         &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans                                         &trans
+            >;
+        };
+
+        BLUETOOTH {
+            bindings = <
+&trans  &trans        &trans        &trans        &trans                           &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4
+&trans  &trans        &trans        &trans        &trans  &trans      &trans       &out OUT_TOG  &trans        &trans        &trans        &trans
+&trans  &kp NUMBER_1  &kp NUMBER_2  &kp NUMBER_3  &trans  &bootloader &bootloader  &trans        &trans        &trans        &trans        &bt BT_CLR
+&trans  &trans        &trans        &trans        &trans  &trans      &trans       &trans                                                  &bt BT_CLR_ALL
+            >;
+        };
+
+        // MOUSE レイヤーで H を押している間だけ有効。カーソルが低速になる (snipe-layers)
+        // クリック系は MOUSE レイヤーと同じ配置
+
+        SNIPE {
+            bindings = <
+&trans  &trans  &trans  &trans  &trans                      &trans  &trans          &trans        &trans        &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &mkp_to0 MB1    &mkp_to0 MB3  &mkp_to0 MB2  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &trans          &trans        &trans        &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans                                              &trans
+            >;
+        };
+
+        // ジェスチャー用レイヤー (8-11): キーは全て透過。動作は冒頭の &trackball の gesture_* で定義
+
+        GESTURE_A {
+            bindings = <
+&trans  &trans  &trans  &trans  &trans                      &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans                          &trans
+            >;
+        };
+
+        GESTURE_S {
+            bindings = <
+&trans  &trans  &trans  &trans  &trans                      &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans                          &trans
+            >;
+        };
+
+        GESTURE_D {
+            bindings = <
+&trans  &trans  &trans  &trans  &trans                      &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans                          &trans
+            >;
+        };
+
+        GESTURE_F {
+            bindings = <
+&trans  &trans  &trans  &trans  &trans                      &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans      &trans  &trans                          &trans
+            >;
+        };
+    };
+};

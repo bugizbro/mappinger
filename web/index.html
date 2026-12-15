@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__NAME__ keymap</title>
+<link rel="icon" href="data:,">
+<script>
+  // 描画前にテーマを決める (保存した選択が無ければ OS の設定に合わせる)
+  document.documentElement.dataset.theme = localStorage.getItem('theme')
+    || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+</script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><b>__NAME__</b>KEYMAP <small>__KEYMAP__</small></div>
+    <div id="status">読み込み中…</div>
+    <div class="seg" id="theme" title="テーマ"><button data-set="light">ライト</button><button data-set="dark">ダーク</button></div>
+  </header>
+  <main>
+    <section class="stage">
+      <div class="stage-head">
+        <button id="rail-toggle" class="icon" title="レイヤー一覧を開く / 閉じる"></button>
+        <div class="picker"><button id="layer-button" title="レイヤーを選ぶ"></button><div id="layer-menu" hidden></div></div>
+        <div id="pickbar" hidden><b>キー複数選択モード</b><span id="pick-count"></span>
+          <button id="pick-done" class="primary">選択を終了</button></div>
+        <button id="combo-open" hidden>コンボ設定</button>
+      </div>
+      <div class="stage-body">
+        <nav id="rail" hidden></nav>
+        <div class="stage-main">
+          <div id="map"></div>
+          <div id="info"></div>
+          <div id="error" class="alert"></div>
+        </div>
+      </div>
+    </section>
+    <div id="split" title="ドラッグで幅を変える (ダブルクリックで元に戻す)"></div>
+    <aside>
+      <div id="editor" hidden></div>
+      <div id="browser">
+        <div id="tabs"></div>
+        <ul id="list"></ul>
+      </div>
+    </aside>
+  </main>
+</div>
+<script src="/js/00-data.js"></script>
+<script src="/js/10-viz.js"></script>
+<script src="/js/20-complete.js"></script>
+<script src="/js/30-map.js"></script>
+<script src="/js/40-editor.js"></script>
+<script src="/js/50-form.js"></script>
+<script src="/js/60-board.js"></script>
+<script src="/js/70-main.js"></script>
+</body>
+</html>
